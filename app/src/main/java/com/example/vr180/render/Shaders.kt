@@ -36,6 +36,7 @@ uniform vec3 uUiR;
 uniform vec3 uUiU;
 uniform vec2 uUiHalf;
 uniform float uVideoGain;        // 切換影片時平滑調暗再恢復（0..1）
+uniform float uVideoZoom;        // 1.0 = default; bounds keep the source within its 180° eye region
 
 out vec4 fragColor;
 const float PI = 3.14159265;
@@ -68,8 +69,10 @@ void main() {
         vec3 c = uContentFromEye * eyeDir;
         float lon = atan(c.x, -c.z);
         float lat = asin(clamp(c.y, -1.0, 1.0));
-        if (uHasVideo && abs(lon) <= 0.5 * PI) {
-            vec2 uv = vec2(uVideoOffset + (lon / PI + 0.5) * 0.5, lat / PI + 0.5);
+        float videoLon = lon / uVideoZoom;
+        float videoLat = lat / uVideoZoom;
+        if (uHasVideo && abs(videoLon) <= 0.5 * PI && abs(videoLat) <= 0.5 * PI) {
+            vec2 uv = vec2(uVideoOffset + (videoLon / PI + 0.5) * 0.5, videoLat / PI + 0.5);
             col = texture(uVideo, (uTexMatrix * vec4(uv, 0.0, 1.0)).xy).rgb * uVideoGain;
         }
         if (uGuide) {

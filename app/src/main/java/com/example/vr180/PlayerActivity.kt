@@ -65,6 +65,7 @@ import com.example.vr180.vrui.VrMenu
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.atan2
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -815,6 +816,16 @@ class PlayerActivity : ComponentActivity() {
                     MenuItem.IconButton({ Icon.NEXT }, { getString(R.string.player_next_video) }, { hasNeighbor(1) }) {
                         runOnUiThread { switchVideo(1) }
                     },
+                    MenuItem.IconButton(
+                        { Icon.ZOOM_OUT },
+                        { getString(R.string.player_zoom_out, (renderer.videoZoom * 100).roundToInt()) },
+                        { renderer.videoZoom > VrRenderer.VIDEO_ZOOM_MIN },
+                    ) { renderer.adjustVideoZoom(-VrRenderer.VIDEO_ZOOM_STEP) },
+                    MenuItem.IconButton(
+                        { Icon.ZOOM_IN },
+                        { getString(R.string.player_zoom_in, (renderer.videoZoom * 100).roundToInt()) },
+                        { renderer.videoZoom < VrRenderer.VIDEO_ZOOM_MAX },
+                    ) { renderer.adjustVideoZoom(VrRenderer.VIDEO_ZOOM_STEP) },
                     MenuItem.IconButton({ Icon.RECENTER }, { getString(R.string.player_recenter) }) {
                         tracker.recenter(); replaceMenu = true
                     },

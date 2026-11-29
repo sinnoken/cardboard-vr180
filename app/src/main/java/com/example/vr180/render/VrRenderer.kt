@@ -38,6 +38,12 @@ class VrRenderer(
     @Volatile var mode: Mode = Mode.VIDEO
     @Volatile var guide: Boolean = false
     @Volatile var hasVideo: Boolean = false
+    @Volatile var videoZoom: Float = 1f
+        private set
+
+    fun adjustVideoZoom(delta: Float) {
+        videoZoom = (videoZoom + delta).coerceIn(VIDEO_ZOOM_MIN, VIDEO_ZOOM_MAX)
+    }
 
     /**
      * 切換影片時暫停取用新畫面，貼圖停在上一支的最後一格。舊解碼器關掉到新影片第一幀之間，
@@ -86,7 +92,7 @@ class VrRenderer(
         listOf(
             "uVideo", "uUi", "uTexMatrix", "uWorldFromEye", "uContentFromEye", "uLensCenter",
             "uPxPerTan", "uK", "uMaxTan", "uVideoOffset", "uEye", "uMode", "uHasVideo", "uGuide",
-            "uUiOn", "uUiF", "uUiR", "uUiU", "uUiHalf", "uVideoGain",
+            "uUiOn", "uUiF", "uUiR", "uUiU", "uUiHalf", "uVideoGain", "uVideoZoom",
         ).forEach { loc[it] = GLES30.glGetUniformLocation(program, it) }
 
         val ids = IntArray(2)
@@ -184,6 +190,7 @@ class VrRenderer(
         GLES30.glUniform1i(loc["uMode"]!!, m.id)
         GLES30.glUniform1i(loc["uHasVideo"]!!, if (hasVideo) 1 else 0)
         GLES30.glUniform1f(loc["uVideoGain"]!!, videoGain)
+        GLES30.glUniform1f(loc["uVideoZoom"]!!, videoZoom)
         GLES30.glUniform1i(loc["uGuide"]!!, if (guide) 1 else 0)
         GLES30.glUniform1i(loc["uUiOn"]!!, if (uiOn) 1 else 0)
         GLES30.glUniform3fv(loc["uUiF"]!!, 1, uiF, 0)
@@ -252,7 +259,10 @@ class VrRenderer(
         return p
     }
 
-    private companion object {
-        const val DIM_GAIN = 0.35f   // 切換影片時調暗到的亮度
+    companion object {
+        private const val DIM_GAIN = 0.35f   // 切換影片時調暗到的亮度
+        const val VIDEO_ZOOM_MIN = 0.5f
+        const val VIDEO_ZOOM_MAX = 1.5f
+        const val VIDEO_ZOOM_STEP = 0.1f
     }
 }

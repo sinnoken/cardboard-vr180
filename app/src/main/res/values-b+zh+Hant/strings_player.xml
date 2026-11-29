@@ -16,6 +16,8 @@
     <string name="player_seek_fwd_10s">快轉 10 秒</string>
     <string name="player_prev_video">上一支</string>
     <string name="player_next_video">下一支</string>
+    <string name="player_zoom_out">縮小（%1$d%%）</string>
+    <string name="player_zoom_in">放大（%1$d%%）</string>
     <string name="player_recenter">重新置中</string>
     <string name="player_settings">設定</string>
     <string name="player_exit">離開播放</string>

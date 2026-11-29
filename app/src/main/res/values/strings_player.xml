@@ -16,6 +16,8 @@
     <string name="player_seek_fwd_10s">Forward 10 s</string>
     <string name="player_prev_video">Previous video</string>
     <string name="player_next_video">Next video</string>
+    <string name="player_zoom_out">Zoom out (%1$d%%)</string>
+    <string name="player_zoom_in">Zoom in (%1$d%%)</string>
     <string name="player_recenter">Recenter</string>
     <string name="player_settings">Settings</string>
     <string name="player_exit">Exit</string>

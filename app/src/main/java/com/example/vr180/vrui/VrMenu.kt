@@ -50,7 +50,7 @@ sealed class MenuItem {
 }
 
 /** 控制列的圖示，用簡單幾何圖形畫，不需要圖示字型或圖檔。 */
-enum class Icon { PLAY, PAUSE, REPLAY, REWIND, FORWARD, PREV, NEXT, RECENTER, SETTINGS, EXIT }
+enum class Icon { PLAY, PAUSE, REPLAY, REWIND, FORWARD, PREV, NEXT, ZOOM_OUT, ZOOM_IN, RECENTER, SETTINGS, EXIT }
 
 /**
  * PANEL：整面文字面板（設定、校正）。
@@ -319,7 +319,7 @@ class VrMenu {
     private val seekInset = 24f   // 進度列左右內縮，視線換算與繪製共用
 
     // 控制列：面板下緣的一條。面板中心就是打開時的視線方向，控制列在它下方，影片中央不被擋住
-    private val barRect = RectF(120f, 585f, 1080f, 990f)
+    private val barRect = RectF(40f, 585f, 1160f, 990f)
     private val barPad = 28f
     private val barSeekTop = barRect.top + 160f
     private val barSeekH = 70f
@@ -531,6 +531,14 @@ class VrMenu {
             Icon.NEXT -> {
                 canvas.drawRect(cx + s * 0.62f, cy - s * 0.8f, cx + s * 0.9f, cy + s * 0.8f, iconFill)
                 tri(cx + s * 0.62f, cx - s * 0.8f)
+            }
+            Icon.ZOOM_OUT, Icon.ZOOM_IN -> {
+                canvas.drawCircle(cx - s * 0.18f, cy - s * 0.18f, s * 0.48f, iconStroke)
+                canvas.drawLine(cx + s * 0.2f, cy + s * 0.2f, cx + s * 0.82f, cy + s * 0.82f, iconStroke)
+                canvas.drawLine(cx - s * 0.45f, cy - s * 0.18f, cx + s * 0.09f, cy - s * 0.18f, iconStroke)
+                if (icon == Icon.ZOOM_IN) {
+                    canvas.drawLine(cx - s * 0.18f, cy - s * 0.45f, cx - s * 0.18f, cy + s * 0.09f, iconStroke)
+                }
             }
             Icon.REPLAY -> {
                 val r = s * 0.7f
