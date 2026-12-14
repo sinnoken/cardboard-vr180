@@ -7,7 +7,12 @@ plugins {
 
 android {
     namespace = "com.example.vr180"
-    compileSdk = 37
+    // Compose BOM 2026.12 起要用 API 37.1 編譯（寫法見 Android 16 QPR2 的 SDK 設定頁）
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.example.vr180"
