@@ -23,7 +23,9 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 |---|---|
 | `MainActivity.kt` | Hosts the Compose screens, switched by the `Screen` enum (no navigation library). Back goes to `Screen.parent`: pages under Settings return to Settings, the others to the home screen. Captures all input events while the controller test page is open |
 | `ui/HomeScreen.kt`, `ui/SmbEditScreen.kt`, `ui/SettingsScreen.kt` | Home: video sources (NAS connections and local folders). NAS connection page with local-network search. Settings: the optional setup pages |
-| `PlayerActivity.kt` | VR playback screen: creates ExoPlayer and GLSurfaceView, input dispatch, VR menu pages, scene calibration read/write |
+| `PlayerActivity.kt` | VR playback screen: creates ExoPlayer and GLSurfaceView, input dispatch, the start page, control bar and VR settings page, scene calibration read/write. Owns the playback state and hands narrow host interfaces to the classes below |
+| `vrui/CalibrationPages.kt` | Lens calibration and video calibration pages (`CalibrationHost` lists what they need from the player). GL thread only |
+| `player/VideoTypeDetector.kt` | Runs the automatic video type detection during playback (rules in `source/VideoTypeRules.kt`) and keeps the list's type records in sync (`VideoTypeHost`) |
 | `model/Profiles.kt` | `LensProfile`, `DeviceCalib`, `SceneCalib`, `SmbConnection`, `SmbProfile`, and their JSON conversion |
 | `data/ProfileStore.kt` | Reads and writes all settings files in the app's private directory |
 | `source/FileSource.kt` | Video source interface `FileSource`, implemented by `SmbFileSource` and `LocalFileSource` (SAF) |
@@ -40,6 +42,8 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 | `render/Shaders.kt` | Vertex and fragment shaders for the single draw pass |
 | `render/M3.kt` | 3×3 rotation matrix utilities (row-major) |
 | `vrui/VrMenu.kt` | World-fixed VR menu panel: layout, gaze hit testing, focus, drawing to a Bitmap |
+| `vrui/Icons.kt` | Control bar icons (`Icon`) and their Canvas drawing (`IconPainter`) |
+| `ui/BrowserListing.kt` | Video list logic without UI: folder scan (with subfolders), grouping resolution variants, sorting, small-file and type filters, playlist items. Unit-tested |
 | `input/ControllerInput.kt` | Key and joystick events → `VrAction`; handles key repeat and one-hand trigger dedupe |
 | `input/ControllerProfile.kt` | Button layouts (standard / one-hand) and `ControllerChoice` (auto detection) |
 | `input/InputLog.kt` | Event log for the controller test page |
