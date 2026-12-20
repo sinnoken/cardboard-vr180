@@ -6,17 +6,17 @@ import androidx.annotation.StringRes
 import com.example.vr180.R
 
 /**
- * 按鍵配置。同一個 keycode 在不同控制器上的實體位置不同，所以依配置決定動作。
- * 對應表同時列在 README「操作」一節。
+ * Button profile. The same keycode sits at different physical positions on different controllers, so the action is chosen by profile.
+ * The mapping table is also listed in the "Controls" section of the README.
  */
 enum class ControllerProfile(@StringRes val labelRes: Int) {
-    /** 一般雙手手把、遙控器、鍵盤。 */
+    /** Regular two-handed gamepad, remote, and keyboard. */
     STANDARD(R.string.ui_profile_standard),
 
     /**
-     * 單手控制器（例如 MOCUTE-052）：第一列 B、SELECT，下方菱形 12 點 X、3 點 Y、6 點 R1、9 點 START，
-     * 背面扳機同時送出 A＋R2。依實體位置排：左右一對是音量－／＋，下方與扳機是確認，上方開關選單。
-     * 倒退／快轉與上一支／下一支交給搖桿（選單關著時）。
+     * One-handed controller (e.g. MOCUTE-052): top row B and SELECT, diamond below with X at 12 o'clock, Y at 3, R1 at 6, START at 9,
+     * the back trigger sends A + R2 at once. Ordered by physical position: the left and right pair is volume down and up, the bottom and trigger confirm, and the top one toggles the menu.
+     * Rewind, fast-forward, and previous or next are handled by the stick (when the menu is closed).
      */
     ONE_HAND(R.string.ui_profile_one_hand);
 
@@ -31,7 +31,7 @@ enum class ControllerProfile(@StringRes val labelRes: Int) {
         }
     }
 
-    /** 按鍵測試頁顯示的對應表：(實體按鍵, 動作)，依 context 的語言取字串。 */
+    /** Mapping table shown on the key test page: (physical key, action), with strings in the context's language. */
     fun legend(context: Context): List<Pair<String, String>> {
         fun s(@StringRes id: Int) = context.getString(id)
         return when (this) {
@@ -79,7 +79,7 @@ enum class ControllerProfile(@StringRes val labelRes: Int) {
     }
 }
 
-/** 使用者的選擇：自動依控制器名稱判斷，或固定用某一組。存在 controller.json。 */
+/** The user's choice: chosen automatically by controller name, or always use one fixed profile. Stored in controller.json. */
 enum class ControllerChoice(@StringRes val labelRes: Int) {
     AUTO(R.string.ui_choice_auto),
     STANDARD(R.string.ui_profile_standard),
@@ -93,7 +93,7 @@ enum class ControllerChoice(@StringRes val labelRes: Int) {
     }
 
     companion object {
-        /** 已知的單手控制器名稱片段。 */
+        /** Known name fragments of one-handed controllers. */
         private val ONE_HAND_NAMES = listOf("MOCUTE")
 
         fun parse(s: String?): ControllerChoice = entries.firstOrNull { it.name == s } ?: AUTO

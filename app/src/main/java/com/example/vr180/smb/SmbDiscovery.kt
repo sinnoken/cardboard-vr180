@@ -12,17 +12,17 @@ import java.net.Inet4Address
 import java.net.InetAddress
 
 /**
- * 用 mDNS（DNS-SD）找區網裡廣播 SMB 的主機（_smb._tcp）。Synology、QNAP 預設通常會廣播；
- * Windows 分享多半不會，只能手動輸入。結果在主執行緒回呼，同一個 IP 只回報一次。
+ * Finds SMB hosts broadcasting on the local network via mDNS (DNS-SD, _smb._tcp). Synology and QNAP usually broadcast by default;
+ * Windows shares usually do not, so those must be entered by hand. Results are delivered to the main-thread callback, and each IP is reported only once.
  *
- * 所有版本都用 discoverServices + resolveService（API 34 起標為 deprecated 但仍可用），
- * 不必為新舊系統各寫一套；舊系統同一時間只能解析一個，所以排隊一個一個解析。
+ * All versions use discoverServices + resolveService (marked deprecated since API 34 but still usable),
+ * so there is no separate path for new and old systems; old systems can resolve only one service at a time, so resolution is queued one by one.
  */
 class SmbDiscovery(context: Context, private val onFound: (Found) -> Unit) {
     data class Found(val name: String, val ip: String)
 
     private val nsd = context.getSystemService(NsdManager::class.java)
-    // 較舊的系統沒有 multicast lock 收不到 mDNS 回應；只在搜尋期間持有
+    // Older systems do not receive mDNS replies without a multicast lock; hold it only during the search
     private val lock = context.applicationContext.getSystemService(WifiManager::class.java)
         ?.createMulticastLock("vr180-smb-discovery")?.apply { setReferenceCounted(false) }
     private val main = Handler(Looper.getMainLooper())
@@ -40,7 +40,7 @@ class SmbDiscovery(context: Context, private val onFound: (Found) -> Unit) {
         override fun onServiceLost(info: NsdServiceInfo) {}
     }
 
-    /** 主執行緒呼叫。 */
+    /** Call from the main thread. */
     fun start() {
         if (running) return
         running = true
@@ -48,7 +48,7 @@ class SmbDiscovery(context: Context, private val onFound: (Found) -> Unit) {
         nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery)
     }
 
-    /** 主執行緒呼叫；重複呼叫沒關係。 */
+    /** Call from the main thread; calling it again is fine. */
     fun stop() {
         if (!running) return
         running = false
@@ -76,7 +76,7 @@ class SmbDiscovery(context: Context, private val onFound: (Found) -> Unit) {
 
             override fun onServiceResolved(s: NsdServiceInfo) {
                 val addrs: List<InetAddress> = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses else listOfNotNull(s.host)
-                // 只用 IPv4：IPv6 鏈路本地位址需要介面編號，SMB 連線用不了
+                // IPv4 only: IPv6 link-local addresses need an interface index, which SMB connections cannot use
                 val ip = addrs.firstOrNull { it is Inet4Address }?.hostAddress
                 if (ip == null) Log.w(TAG, "${s.serviceName}: no IPv4 address, skipped")
                 main.post {

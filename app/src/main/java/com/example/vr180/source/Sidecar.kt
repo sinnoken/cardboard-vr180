@@ -8,12 +8,12 @@ import com.example.vr180.smb.SmbRepository
 import org.json.JSONObject
 import java.io.IOException
 
-/** 場景校正檔（影片旁的 xxx.vr180.json）的位置。 */
+/** Location of the scene calibration file (xxx.vr180.json next to the video). */
 sealed class SidecarRef {
     data class Smb(val uri: String) : SidecarRef()
     data class Local(val tree: String, val parentId: String, val name: String) : SidecarRef()
 
-    /** 手機本機備份用的鍵值。 */
+    /** Key for the phone's local backup. */
     val key: String
         get() = when (this) {
             is Smb -> uri
@@ -40,7 +40,7 @@ sealed class SidecarRef {
     }
 }
 
-/** 讀寫場景校正檔。會做 I/O，請在背景執行緒呼叫。 */
+/** Reads and writes the scene calibration file. Does I/O, so call it on a background thread. */
 class SidecarIo(context: Context) {
     private val resolver = context.applicationContext.contentResolver
 
@@ -51,7 +51,7 @@ class SidecarIo(context: Context) {
         }
     }
 
-    /** 唯讀位置（NAS 唯讀共用、無寫入權限的資料夾）會丟出例外。 */
+    /** Read-only locations (a read-only NAS share, or a folder without write permission) throw an exception. */
     fun write(ref: SidecarRef, text: String) {
         when (ref) {
             is SidecarRef.Smb -> SmbRepository.writeText(Uri.parse(ref.uri), text)

@@ -10,17 +10,17 @@ import com.example.vr180.source.MediaInfo
 import com.example.vr180.source.VideoTypeRules
 import java.util.concurrent.Executor
 
-/** 類型判斷需要播放畫面提供的目前影片資訊。 */
+/** Video info from the playback view that type detection needs. */
 internal interface VideoTypeHost {
     val videoTitle: String
-    /** 這支影片的場景校正是否已讀完。 */
+    /** Whether this video's scene calibration has finished loading. */
     val sceneLoaded: Boolean
     val sceneKey: String
-    /** 主執行緒：重畫狀態列。 */
+    /** Main thread: redraw the status bar. */
     fun refreshStatus()
 }
 
-/** 影片類型自動判斷（規則在 VideoTypeRules）：先用檔名，拿到檔頭後再完整判斷。 */
+/** Automatic video type detection (rules in VideoTypeRules): uses the filename first, then does a full check once the file header is available. */
 internal class VideoTypeDetector(
     private val store: ProfileStore,
     private val io: Executor,
@@ -28,20 +28,20 @@ internal class VideoTypeDetector(
     private val host: VideoTypeHost,
 ) {
 
-    /** 完整判斷的結果；換片時清掉，還沒拿到檔頭就不記。 */
+    /** Result of the full check; cleared on a track change, and nothing is recorded before the header is available. */
     @Volatile private var detectedLayout: VideoLayout? = null
 
     /**
-     * 主執行緒：開始播放或換片時呼叫。第一支影片先用檔名暫定，檔頭出來前畫面也盡量是對的。
-     * 換片時畫面還停在上一支的最後一格，類型不先改，否則那一格會被用新類型畫（例如 2D 畫面被切半貼成半球）；
-     * 新影片的檔頭一定在第一格之前判斷完（autoFromFormat 也包含檔名規則）。
+     * Main thread: called when playback starts or the video changes. The first video uses a provisional type from its filename, so the picture is mostly right before the header arrives.
+     * On a change the screen still shows the last frame of the previous video, so the type is not changed first; otherwise that frame would be drawn with the new type (e.g. a 2D picture split in half and wrapped as a dome);
+     * the new video's header is always judged before its first frame (autoFromFormat also includes the filename rules).
      */
     fun autoFromName() {
         detectedLayout = null
         if (!renderer.hasVideo) renderer.autoLayout = VideoTypeRules.fromName(host.videoTitle) ?: VideoLayout.VR180
     }
 
-    /** 主執行緒：軌道變更時呼叫；有選中的影片軌（Media3 已解析檔頭）就完整判斷。 */
+    /** Main thread: called on a track change; if a video track is selected (Media3 has parsed the header), do a full check. */
     fun onTracksChanged(tracks: Tracks) {
         selectedVideoFormat(tracks)?.let(::autoFromFormat)
     }
@@ -50,7 +50,7 @@ internal class VideoTypeDetector(
         tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
             ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
 
-    /** 主執行緒：影片軌選好後（Media3 已解析檔頭）完整判斷並記住。 */
+    /** Main thread: called after the video track is selected (Media3 has parsed the header); do a full check and remember the result. */
     private fun autoFromFormat(f: Format) {
         val info = MediaInfo(width = f.width, height = f.height, hasProjection = f.projectionData != null)
         val l = VideoTypeRules.detect(host.videoTitle, info)
@@ -61,9 +61,9 @@ internal class VideoTypeDetector(
     }
 
     /**
-     * 讓清單的類型紀錄跟這次實際讀到的設定一致：手動設定（可能是升級前或別支手機設的）記成手動；
-     * 自動時清掉舊的手動紀錄，再記下判斷結果。校正還沒讀到時，等讀到再記。
-     * 值在呼叫當下取，換片後才執行也不會寫到新影片。回傳 null 代表現在還不能記。
+     * Keeps the list's type records consistent with the settings actually read this time: a manual setting (possibly set before an upgrade or on another phone) is recorded as manual;
+     * when automatic, clears any old manual record and records the result. If calibration has not been read yet, it is recorded once it is.
+     * The value is taken at call time, so a call that runs after a video change does not write to the new video. Returns null if it cannot be recorded yet.
      */
     private fun typeRecord(): (() -> Unit)? {
         if (!host.sceneLoaded) return null
@@ -76,14 +76,14 @@ internal class VideoTypeDetector(
         }
     }
 
-    /** 主執行緒：排到 io 執行緒寫。 */
+    /** Main thread: posts the write to the io thread. */
     private fun rememberAutoType() {
         typeRecord()?.let { write -> io.execute { write() } }
     }
 
     /**
-     * io 執行緒：直接寫（讀完校正時用）。不再排一個 io 工作：播放器關閉後 io 已經 shutdown，
-     * 晚回來的讀取若再排工作會丟 RejectedExecutionException，沒人接就整個 App 閃退。
+     * io thread: writes directly (used when calibration has finished reading). Does not queue another io task: after the player closes, io is already shut down,
+     * and a late read that queues work would throw RejectedExecutionException, crashing the whole app when nothing catches it.
      */
     fun rememberAutoTypeNow() {
         typeRecord()?.invoke()

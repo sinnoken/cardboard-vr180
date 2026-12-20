@@ -12,20 +12,20 @@ import com.example.vr180.R
 import kotlin.math.abs
 
 /**
- * 按鍵測試頁的紀錄：只在測試頁開啟時（active = true）由 MainActivity 送進來。
- * 每種控制器、每種模式送出的訊號都不同，這頁讓使用者直接看到收到什麼。
+ * Records for the key test page: only sent in by MainActivity while the test page is open (active = true).
+ * Each controller and mode sends different signals; this page lets the user see exactly what is received.
  */
 object InputLog {
     @Volatile var active = false
     val lines = mutableStateListOf<String>()
 
-    /** 紀錄文字用的字串資源，由測試頁開啟時交進來；沒有時不記錄。 */
+    /** String resources for the log text, passed in when the test page opens; nothing is logged if absent. */
     @Volatile var resources: Resources? = null
 
-    /** 測試頁目前選的配置，紀錄依它顯示 App 會做什麼。 */
+    /** The profile currently selected on the test page; the log shows what the app would do under it. */
     @Volatile var choice = ControllerChoice.AUTO
 
-    /** 最後一個送出訊號的控制器名稱，讓測試頁顯示「自動」解析成哪一組。 */
+    /** Name of the controller that last sent a signal, so the test page can show which profile "auto" resolved to. */
     var lastDevice by mutableStateOf<String?>(null)
 
     private val lastBucket = HashMap<Int, Int>()
@@ -51,7 +51,7 @@ object InputLog {
                     R.string.ui_log_volume_system else R.string.ui_log_unknown_key,
         )
         val line = res.getString(R.string.ui_log_key, name, e.keyCode, mapped, e.device?.name ?: "?")
-        // 與 ControllerInput 相同的規則：單手配置下，同一次扳機送出的 A＋R2 只算一次
+        // Same rule as ControllerInput: in the one-handed profile, the A + R2 from one trigger press counts once
         if (action == VrAction.TRIGGER && e.keyCode in ControllerInput.TRIGGER_KEYS) {
             if (e.eventTime - lastTriggerAt < ControllerInput.TRIGGER_DEDUP_MS) {
                 add(res.getString(R.string.ui_log_trigger_dedup, line))
@@ -77,7 +77,7 @@ object InputLog {
         if (e.action != MotionEvent.ACTION_MOVE) return
         val dev = e.device ?: return
         lastDevice = dev.name
-        // 只在某個軸「推到底 / 放開」時記一筆，避免洗版
+        // Only log when an axis is pushed to its end or released, to avoid flooding the log
         for (r in dev.motionRanges) {
             val axis = r.axis
             val v = e.getAxisValue(axis)
@@ -86,7 +86,7 @@ object InputLog {
                 lastBucket[axis] = bucket
                 if (bucket != 0) {
                     val name = MotionEvent.axisToString(axis).removePrefix("AXIS_")
-                    // 播放器只讀左搖桿（X/Y）和十字鍵（HAT_X/HAT_Y）
+                    // The player only reads the left stick (X/Y) and the D-pad (HAT_X/HAT_Y)
                     val use = "→ " + res.getString(when (axis) {
                         MotionEvent.AXIS_X, MotionEvent.AXIS_HAT_X ->
                             if (bucket > 0) R.string.ui_action_right else R.string.ui_action_left

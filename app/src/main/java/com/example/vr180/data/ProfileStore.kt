@@ -16,9 +16,9 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * 所有設定都以 JSON 存在 App 私有目錄（filesDir/vr180）。
- * 格式刻意保持簡單，之後 PWA 版可以讀同一份 JSON。
- * 注意：SMB 密碼以明文存於 App 私有目錄（其他 App 讀不到，但已 root 的手機可以）。
+ * All settings are stored as JSON in the app's private directory (filesDir/vr180).
+ * The format is kept simple so a later PWA version can read the same JSON.
+ * Note: SMB passwords are stored in plain text in the app's private directory (other apps cannot read them, but a rooted phone can).
  */
 class ProfileStore(context: Context) {
     private val dir = File(context.filesDir, "vr180").apply { mkdirs() }
@@ -35,10 +35,10 @@ class ProfileStore(context: Context) {
     @Synchronized fun saveControllerChoice(c: ControllerChoice) =
         write("controller.json", JSONObject().put("choice", c.name))
 
-    /** defaultDescending：切換到這種排序時的預設方向（名稱 A→Z；日期、大小新的／大的在前）。 */
+    /** defaultDescending: default direction when switching to this sort (name A to Z; date and size: newest or largest first). */
     enum class BrowseSort(val defaultDescending: Boolean) { NAME(false), DATE(true), SIZE(true) }
 
-    /** 清單的類型篩選。FLAT 包含 2D 與 3D（都是劇院模式）；類型還不知道的影片兩邊都顯示。 */
+    /** Type filter for the list. FLAT includes 2D and 3D (both are theater mode); videos whose type is unknown are shown in both. */
     enum class TypeFilter {
         ALL, VR, FLAT;
 
@@ -50,8 +50,8 @@ class ProfileStore(context: Context) {
     }
 
     /**
-     * 影片清單的顯示方式。排序與隱藏小檔由 NAS 與本機資料夾共用；
-     * 「包含子資料夾」每個資料夾各自記住：flatFolders 是開啟的資料夾鍵（FileSource.folderKey），最近開的在前。
+     * How the video list is displayed. Sorting and hiding small files are shared by NAS and local folders;
+     * "Include subfolders" is remembered per folder: flatFolders holds the open folder keys (FileSource.folderKey), most recently opened first.
      */
     data class BrowseOptions(
         val sort: BrowseSort = BrowseSort.NAME,
@@ -73,10 +73,10 @@ class ProfileStore(context: Context) {
             .put("typeFilter", typeFilter.name)
 
         companion object {
-            /** 記住幾個「包含子資料夾」開啟的資料夾。 */
+            /** Remembers a few folders that have "include subfolders" turned on. */
             const val MAX_FLAT_FOLDERS = 200
 
-            /** 舊版的全域 includeSubfolders 欄位不再讀取：升級後每個資料夾都從關閉開始。 */
+            /** The old global includeSubfolders field is no longer read; after an upgrade, every folder starts with it off. */
             fun fromJson(o: JSONObject): BrowseOptions {
                 val d = BrowseOptions()
                 val sort = BrowseSort.entries.firstOrNull { it.name == o.optString("sort") } ?: d.sort
@@ -99,8 +99,8 @@ class ProfileStore(context: Context) {
     @Synchronized fun saveBrowseOptions(b: BrowseOptions) = write("browse.json", b.toJson())
 
     /**
-     * NAS 連線清單。connections.json 不存在時，從舊版的 connection.json 升級（舊檔留著不刪）；
-     * 檔案存在但損毀時回傳空清單，不再升級，免得已刪除的舊連線又出現。
+     * NAS connection list. If connections.json does not exist, upgrade from the old connection.json (the old file is kept, not deleted);
+     * if the file exists but is corrupt, return an empty list without upgrading, so deleted old connections do not reappear.
      */
     @Synchronized fun loadSmbProfiles(): List<SmbProfile> =
         if (File(dir, "connections.json").exists()) read("connections.json")?.let(SmbProfile::listFromJson).orEmpty()
@@ -123,7 +123,7 @@ class ProfileStore(context: Context) {
         return updated
     }
 
-    /** 使用者授權過的本機資料夾（SAF tree URI）。 */
+    /** Local folders the user has granted access to (SAF tree URIs). */
     data class LocalFolder(val uri: String, val name: String)
 
     @Synchronized fun loadFolders(): List<LocalFolder> =
@@ -148,7 +148,7 @@ class ProfileStore(context: Context) {
         val saved = o?.optJSONArray("profiles")?.let { arr ->
             (0 until arr.length()).map { LensProfile.fromJson(arr.getJSONObject(it)) }
         }.orEmpty().filter { !it.isPreset }
-        // 預設檔一律以程式內的數值為準，排在最前面
+        // Built-in profiles always use the values in code, so they go first
         val list = LensProfile.presets() + saved
         val active = o?.optString("activeId").orEmpty()
             .takeIf { id -> list.any { it.id == id } } ?: LensProfile.CARDBOARD_DEFAULT_ID
@@ -162,7 +162,7 @@ class ProfileStore(context: Context) {
         write("lenses.json", JSONObject().put("activeId", l.activeId).put("profiles", arr))
     }
 
-    /** 更新（或新增）一個設定檔並設為使用中。預設檔不可修改，呼叫端需先另存成新 id。 */
+    /** Updates (or adds) a profile and makes it active. Built-in profiles cannot be modified; callers must first save a copy under a new id. */
     @Synchronized fun upsertActive(p: LensProfile) {
         require(!p.isPreset) { "Preset profiles are read-only" }
         val cur = loadLenses()
@@ -171,7 +171,7 @@ class ProfileStore(context: Context) {
         saveLenses(Lenses(list, p.id))
     }
 
-    /** 影片最後播放位置。key 跟場景校正相同（同一支影片的各版本共用），存的是 SHA-1。 */
+    /** Last playback position of a video. The key is the same as for scene calibration (all versions of one video share it); stored as SHA-1. */
     @Synchronized fun loadPosition(key: String): Long? {
         val h = hash(key)
         val arr = read("positions.json")?.optJSONArray("items") ?: return null
@@ -180,16 +180,16 @@ class ProfileStore(context: Context) {
     }
 
     /**
-     * 每支影片的類型紀錄（清單顯示類型標記用），key 跟場景校正相同。
-     * manual：手動設定（真正的設定存在場景校正，這裡是副本，清單才不用逐一去 NAS 讀）；
-     * 不是 manual 的是上次播放時的自動判斷。
+     * Per-video type record (used for the type badge in the list); the key is the same as for scene calibration.
+     * manual: set by the user (the real setting lives in scene calibration; this is a copy so the list does not read every file from the NAS);
+     * any other value is the automatic detection from the last playback.
      */
     data class VideoTypeEntry(val layout: VideoLayout, val manual: Boolean) {
         fun toJson(hashedKey: String): JSONObject =
             JSONObject().put("key", hashedKey).put("layout", layout.name).put("manual", manual)
 
         companion object {
-            /** 不認得的類型或 AUTO 都不是有效紀錄。 */
+            /** Unknown types and AUTO are not valid records. */
             fun fromJson(o: JSONObject): VideoTypeEntry? {
                 val l = VideoLayout.parse(o.optString("layout")).takeIf { it != VideoLayout.AUTO } ?: return null
                 return VideoTypeEntry(l, o.optBoolean("manual", false))
@@ -197,7 +197,7 @@ class ProfileStore(context: Context) {
         }
     }
 
-    /** 某個時間點的類型紀錄快照，用影片的 key 查。 */
+    /** Snapshot of the type records at one point in time, looked up by the video's key. */
     class VideoTypes internal constructor(
         private val byHash: Map<String, VideoTypeEntry>,
         private val hash: (String) -> String,
@@ -216,13 +216,13 @@ class ProfileStore(context: Context) {
         return VideoTypes(map, ::hash)
     }
 
-    /** 記錄自動判斷的結果；這支影片手動設過時不動（手動優先）。 */
+    /** Records the automatic result; leaves it alone if this video was set manually (manual wins). */
     @Synchronized fun saveAutoType(key: String, layout: VideoLayout) {
         if (loadVideoTypes()[key]?.manual == true) return
         putVideoType(key, VideoTypeEntry(layout, manual = false))
     }
 
-    /** 手動設定的副本；layout 為 AUTO 時清掉手動紀錄（下次播放再記自動判斷）。 */
+    /** Copy of the manual setting; when layout is AUTO, clears the manual record (the next playback records the automatic result). */
     @Synchronized fun saveManualType(key: String, layout: VideoLayout) {
         if (layout == VideoLayout.AUTO) {
             if (loadVideoTypes()[key]?.manual == true) putVideoType(key, null)
@@ -231,7 +231,7 @@ class ProfileStore(context: Context) {
         }
     }
 
-    /** 最新的排最前面，只留 MAX_VIDEO_TYPES 筆；entry 為 null 時刪掉這支的紀錄。 */
+    /** Newest first, keeping only MAX_VIDEO_TYPES entries; a null entry deletes this video's record. */
     private fun putVideoType(key: String, entry: VideoTypeEntry?) {
         val h = hash(key)
         val old = read("video_types.json")?.optJSONArray("items")
@@ -242,7 +242,7 @@ class ProfileStore(context: Context) {
         write("video_types.json", JSONObject().put("items", arr))
     }
 
-    /** 記住位置（最新的排最前面，只留 MAX_POSITIONS 筆）；不值得續播時刪掉這支的紀錄。 */
+    /** Remembers positions (newest first, keeping only MAX_POSITIONS entries); deletes this video's record when it is not worth resuming. */
     @Synchronized fun savePosition(key: String, posMs: Long, durMs: Long) {
         val h = hash(key)
         val old = read("positions.json")?.optJSONArray("items")
@@ -271,7 +271,7 @@ class ProfileStore(context: Context) {
     }
 
     private fun writeFile(f: File, o: JSONObject): Boolean {
-        // 先寫暫存檔再改名，避免寫到一半斷電把設定弄壞
+        // Write a temp file and then rename it, so a power loss mid-write cannot corrupt the settings
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(o.toString(2))
         return tmp.renameTo(f)

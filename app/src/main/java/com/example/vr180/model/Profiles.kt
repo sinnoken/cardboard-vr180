@@ -4,25 +4,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** 鏡片中心的垂直定位方式（對應 Cardboard 規格的 vertical_alignment）。 */
+/** Vertical alignment of the lens center (matches the vertical_alignment in the Cardboard spec). */
 enum class VerticalAlignment { BOTTOM, CENTER, TOP }
 
 /**
- * 眼鏡（鏡片）設定檔：屬於「眼鏡」的屬性，全域共用。
- * 距離單位一律為毫米；畸變係數沿用 Cardboard 定義（以 tan 角度為半徑單位）。
+ * Lens profile: properties of the "glasses", shared globally.
+ * Distances are always in millimeters; distortion coefficients follow the Cardboard definition (radius in tan-angle units).
  */
 data class LensProfile(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val interLensMm: Float,        // 兩鏡片中心距離（軟體上的「眼距」）
-    val screenToLensMm: Float,     // 螢幕到鏡片距離，決定畫面比例
-    val lensHeightMm: Float,       // 鏡片中心到螢幕下緣（BOTTOM）或上緣（TOP）的距離；CENTER 時為相對螢幕中心的上下偏移（正 = 往上）
+    val interLensMm: Float,        // Distance between the two lens centers (the "eye distance" in the app)
+    val screenToLensMm: Float,     // Distance from the screen to the lens; sets the picture's aspect ratio
+    val lensHeightMm: Float,       // Distance from the lens center to the bottom (BOTTOM) or top (TOP) edge of the screen; for CENTER, the vertical offset from the screen center (positive = up)
     val alignment: VerticalAlignment,
     val k1: Float,
     val k2: Float,
-    val halfFovDeg: Float,         // 單眼可視半角，超出部分塗黑
-    val offsetXMm: Float = 0f,     // 兩眼畫面一起左右平移（正 = 往右）；手機沒放在眼鏡正中間時用
-    val tiltDeg: Float = 0f,       // 手機在眼鏡裡歪斜：兩鏡片中心連線相對螢幕水平的角度（正 = 右眼較高）
+    val halfFovDeg: Float,         // Half angle of the view for one eye; anything beyond it is painted black
+    val offsetXMm: Float = 0f,     // Shifts both eye images left/right together (positive = right); used when the phone is not centered in the glasses
+    val tiltDeg: Float = 0f,       // Phone tilted in the glasses: angle of the line between the lens centers relative to the screen's horizontal (positive = right eye higher)
 ) {
     val isPreset: Boolean get() = id.startsWith("preset-")
 
@@ -57,16 +57,16 @@ data class LensProfile(
         const val CARDBOARD_V2_ID = "preset-cardboard-v2"
         const val GENERIC_CENTER_ID = "preset-generic-center"
 
-        /** Cardboard 官方預設值（與 Cardboard SDK 未設定眼鏡時使用的參數相同）。 */
+        /** Official Cardboard defaults (the same parameters the Cardboard SDK uses when no glasses are set). */
         fun cardboardDefault(): LensProfile = presets().first()
 
         /**
-         * 預設檔僅為起點，請戴上眼鏡後在 VR 校正模式微調。
-         * 預設檔使用固定 id 且永遠不會被修改；校正後會另存成新的設定檔。
-         * name 只是開發用的英文備註，畫面上的名稱一律用 [displayName] 依語言取得。
+         * Built-in profiles are only a starting point; put on the glasses and fine-tune in the VR calibration mode.
+         * Built-in profiles use a fixed id and are never modified; after calibration, the result is saved as a new profile.
+         * name is only an English dev note; the on-screen name always comes from [displayName] for the current language.
          */
         fun presets(): List<LensProfile> = listOf(
-            // Cardboard v1 官方參數（tray 35mm，扣掉約 4mm 手機下邊框）
+            // Official Cardboard v1 parameters (tray 35 mm, minus about 4 mm for the phone's bottom bezel)
             LensProfile(id = CARDBOARD_DEFAULT_ID, name = "Cardboard defaults", interLensMm = 60f, screenToLensMm = 42f,
                 lensHeightMm = 31f, alignment = VerticalAlignment.BOTTOM,
                 k1 = 0.441f, k2 = 0.156f, halfFovDeg = 40f),
@@ -80,12 +80,12 @@ data class LensProfile(
     }
 }
 
-/** 手機本身的校正：螢幕實際尺寸、陀螺儀漂移、延遲預測。 */
+/** Calibration of the phone itself: actual screen size, gyro drift, latency prediction. */
 data class DeviceCalib(
-    val pxPerMm: Float = 0f,            // 0 = 尚未校正，改用系統回報的 DPI
-    val yawDriftDegPerSec: Float = 0f,  // 靜置量測到的水平漂移速率
-    val predictionMs: Float = 25f,      // 頭部方向往前預測的時間
-    val fullRecenter: Boolean = false,  // 置中方式：false = 只轉水平，true = 全方向（躺著看）
+    val pxPerMm: Float = 0f,            // 0 = not calibrated yet; use the DPI reported by the system
+    val yawDriftDegPerSec: Float = 0f,  // Horizontal drift rate measured while at rest
+    val predictionMs: Float = 25f,      // How far ahead to predict the head direction
+    val fullRecenter: Boolean = false,  // Recenter method: false = horizontal turn only, true = all directions (for lying down)
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("pxPerMm", pxPerMm.toDouble())
@@ -103,17 +103,17 @@ data class DeviceCalib(
     }
 }
 
-/** 內容場景校正：屬於「影片」的屬性，每支影片各自儲存（並以 sidecar 存回 NAS）。 */
+/** Scene calibration: properties of the "video", stored separately for each video (and written back to the NAS as a sidecar). */
 data class SceneCalib(
-    val yawDeg: Float = 0f,           // 影片正前方
-    val pitchDeg: Float = 0f,         // 拍攝時攝影機仰俯
-    val rollDeg: Float = 0f,          // 地平線傾斜
-    val eyeVerticalDeg: Float = 0f,   // 左右眼垂直落差（雙鏡頭沒對齊）
-    val convergenceDeg: Float = 0f,   // 左右眼水平位移（深度舒適度）
+    val yawDeg: Float = 0f,           // Straight ahead in the video
+    val pitchDeg: Float = 0f,         // Camera pitch at the time of shooting
+    val rollDeg: Float = 0f,          // Horizon tilt
+    val eyeVerticalDeg: Float = 0f,   // Vertical offset between the eyes (the dual lenses are not aligned)
+    val convergenceDeg: Float = 0f,   // Horizontal offset between the eyes (depth comfort)
     val swapEyes: Boolean = false,
-    val layout: VideoLayout = VideoLayout.AUTO,   // 影片類型：手動指定；AUTO 交給自動判斷
+    val layout: VideoLayout = VideoLayout.AUTO,   // Video type: set manually; AUTO leaves it to automatic detection
 ) {
-    /** 除了影片類型之外，有沒有調整過校正（狀態列顯示「已套用影片校正」用）。 */
+    /** Whether any calibration other than the video type has been adjusted (used for the status bar "video calibration applied"). */
     val isCalibrated: Boolean get() = copy(layout = VideoLayout.AUTO) != SceneCalib()
 
     fun toJson(): JSONObject = JSONObject()
@@ -139,23 +139,23 @@ data class SceneCalib(
 }
 
 /**
- * 影片類型：決定畫成半球（VR180）還是正前方的一塊平面螢幕（劇院模式）。
- * FLAT_SBS 是平面的左右並排 3D 電影：每隻眼睛取自己那一半。
+ * Video type: decides whether it is drawn as a hemisphere (VR180) or as a flat screen straight ahead (theater mode).
+ * FLAT_SBS is a flat side-by-side 3D movie: each eye takes its own half.
  */
 enum class VideoLayout {
     AUTO, VR180, FLAT, FLAT_SBS;
 
-    /** 實際怎麼畫：AUTO 用自動判斷的結果（VideoTypeRules），其他照手動設定。 */
+    /** How it is drawn: AUTO uses the automatic detection result (VideoTypeRules); the others follow the manual setting. */
     fun effective(auto: VideoLayout): VideoLayout = if (this == AUTO) auto else this
 
-    /** 劇院模式（平面螢幕）。AUTO 本身不算，先用 effective 換成實際類型。 */
+    /** Theater mode (flat screen). AUTO does not count here; first replace it with the actual type via effective. */
     val isTheater: Boolean get() = this == FLAT || this == FLAT_SBS
 
-    /** 切換按鈕的下一個選項。 */
+    /** The next option for the toggle button. */
     fun next(): VideoLayout = entries[(ordinal + 1) % entries.size]
 
     companion object {
-        /** 不認得的值（新版寫的、手動改壞的）當成自動判斷。 */
+        /** Unknown values (from a newer version, or hand-edited incorrectly) are treated as automatic detection. */
         fun parse(s: String?): VideoLayout = entries.firstOrNull { it.name == s } ?: AUTO
     }
 }
@@ -178,7 +178,7 @@ data class SmbConnection(
     }
 }
 
-/** 首頁的一組 NAS 連線。name 空白時顯示 \\主機\分享。 */
+/** One NAS connection on the home screen. When name is blank, shows \\host\share. */
 data class SmbProfile(
     val id: String,
     val name: String = "",
@@ -197,7 +197,7 @@ data class SmbProfile(
         .put("bookmarks", JSONArray(bookmarks))
 
     companion object {
-        /** 0.1.16 以前的 connection.json 升級成第一個 profile 時用的 id。 */
+        /** Id used when upgrading the connection.json from version 0.1.16 or earlier into the first profile. */
         const val MIGRATED_ID = "migrated"
 
         fun isBookmarkPath(path: String): Boolean =
@@ -216,7 +216,7 @@ data class SmbProfile(
         fun listToJson(list: List<SmbProfile>): JSONObject =
             JSONObject().put("profiles", JSONArray().apply { list.forEach { put(it.toJson()) } })
 
-        /** 沒有 id 的項目（手動編輯造成）略過，避免之後無法修改或刪除。 */
+        /** Items without an id (caused by hand editing) are skipped, so they cannot become impossible to edit or delete later. */
         fun listFromJson(o: JSONObject): List<SmbProfile> {
             val arr = o.optJSONArray("profiles") ?: return emptyList()
             return (0 until arr.length()).mapNotNull { i ->
@@ -224,7 +224,7 @@ data class SmbProfile(
             }
         }
 
-        /** 舊版只存一組連線：有填主機才升級成 profile。 */
+        /** The old format stored only one connection: it is upgraded to a profile only if a host is filled in. */
         fun migrate(old: SmbConnection?): List<SmbProfile> =
             if (old != null && old.host.isNotBlank()) listOf(SmbProfile(MIGRATED_ID, conn = old)) else emptyList()
     }

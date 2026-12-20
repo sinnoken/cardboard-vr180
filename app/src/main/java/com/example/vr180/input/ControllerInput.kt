@@ -10,22 +10,22 @@ import androidx.annotation.StringRes
 import com.example.vr180.R
 import kotlin.math.abs
 
-/** 播放器層級的動作，與實際按鍵無關。 */
+/** Player-level actions, independent of the physical buttons. */
 enum class VrAction {
     UP, DOWN, LEFT, RIGHT, SELECT, BACK, MENU, RECENTER, PLAY_PAUSE, SEEK_BACK, SEEK_FWD,
-    /** 選單開著＝選取，關著＝播放／暫停（單手控制器的扳機與 R1）。 */
+    /** Menu open = select; closed = play/pause (the trigger and R1 on the one-handed controller). */
     TRIGGER,
     VOL_UP, VOL_DOWN,
 }
 
 /**
- * 藍芽控制器輸入：手把、D-pad 遙控器、多媒體遙控器、鍵盤都會被 Android 當成 HID 輸入裝置，
- * 事件直接送進 Activity，不需要藍芽權限。按鍵對應依 [ControllerProfile]，音量鍵交給系統。
+ * Bluetooth controller input: gamepads, D-pad remotes, media remotes, and keyboards are all treated by Android as HID input devices,
+ * and events go straight to the Activity without needing Bluetooth permission. Key mapping follows [ControllerProfile]; volume keys are left to the system.
  */
 class ControllerInput(
-    /** 使用者選的配置；每次按鍵時依事件的控制器名稱解析。 */
+    /** The profile the user chose; resolved per key press from the controller name in the event. */
     private val choice: () -> ControllerChoice,
-    /** heldMs = 0 表示剛按下；連發時是已經按住的毫秒數，讓呼叫端決定要加速或節流。 */
+    /** heldMs = 0 means just pressed; during auto-repeat it is the milliseconds held so far, so the caller can decide whether to speed up or throttle. */
     private val onAction: (action: VrAction, heldMs: Long) -> Unit,
 ) {
 
@@ -41,18 +41,18 @@ class ControllerInput(
         }
     }
 
-    // 類比輸入（HAT、搖桿）的目前方向，用來偵測「新按下」
+    // Current direction of analog input (HAT, stick), used to detect a "new press"
     private var axisDirX = 0
     private var axisDirY = 0
 
-    // 單手控制器的扳機會同時送出 A＋R2（分不開），單手配置下兩個都是 TRIGGER：同一次扳機只算一次。
-    // 標準配置的 A 與 R2 是兩顆獨立的鍵，按下就送出，不等待。
+    // The one-handed controller's trigger sends A + R2 at the same time (they cannot be separated), so in the one-handed profile both map to TRIGGER: one trigger press counts once.
+    // In the standard profile, A and R2 are two separate keys sent on press, with no waiting.
     private var lastTriggerAt = -TRIGGER_DEDUP_MS
 
     fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val profile = choice().resolve(event.device?.name)
         val a = profile.map(keyCode) ?: return false
-        if (event.repeatCount > 0) return true          // 自己處理連發，忽略系統的
+        if (event.repeatCount > 0) return true          // Auto-repeat is handled here, so ignore the system's
         if (a == VrAction.TRIGGER && keyCode in TRIGGER_KEYS) {
             if (event.eventTime - lastTriggerAt < TRIGGER_DEDUP_MS) return true
             lastTriggerAt = event.eventTime
@@ -122,12 +122,12 @@ class ControllerInput(
     companion object {
         private const val REPEAT_DELAY_MS = 400L
         private const val REPEAT_MS = 90L
-        /** 單手控制器同一次扳機送出 A 與 R2 的時間差上限。 */
+        /** Max time gap between the A and R2 that one trigger press sends on the one-handed controller. */
         const val TRIGGER_DEDUP_MS = 80L
         val TRIGGER_KEYS = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R2)
         private val REPEATABLE = setOf(VrAction.UP, VrAction.DOWN, VrAction.LEFT, VrAction.RIGHT)
 
-        /** 按鍵測試頁顯示的動作名稱（字串資源 id，由畫面端依語言取字串）。 */
+        /** Action name shown on the key test page (a string resource id; the screen looks up the localized string). */
         @StringRes
         fun label(a: VrAction): Int = when (a) {
             VrAction.UP -> R.string.ui_action_up; VrAction.DOWN -> R.string.ui_action_down

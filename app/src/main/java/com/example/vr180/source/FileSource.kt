@@ -9,11 +9,11 @@ import com.example.vr180.model.SmbProfile
 import com.example.vr180.smb.SmbRepository
 import java.io.IOException
 
-/** 本機資料夾讀不到（多半是授權被收回）。畫面端用 friendlyError 轉成依語言的說明。 */
+/** A local folder cannot be read (usually because access was revoked). The UI turns this into a localized message via friendlyError. */
 class FolderUnreadableException : IOException("Cannot read folder; access may have been revoked")
 
-/** 瀏覽清單中的一個項目。id 對 SMB 是相對路徑，對本機資料夾是 SAF 的 documentId。 */
-/** size 為 -1、modifiedMs 為 0 代表來源沒有提供。 */
+/** An item in the browse list. For SMB, id is a relative path; for a local folder, it is the SAF documentId. */
+/** size -1 and modifiedMs 0 mean the source did not provide it. */
 data class FsEntry(
     val name: String,
     val isDir: Boolean,
@@ -23,19 +23,19 @@ data class FsEntry(
 )
 
 /**
- * 影片來源：NAS（SMB）或本機資料夾（Storage Access Framework）。
- * 瀏覽畫面、播放器、場景校正檔都只透過這個介面存取，不需要知道底層是哪一種。
- * list() 會做 I/O，請在背景執行緒呼叫。
+ * Video source: NAS (SMB) or a local folder (Storage Access Framework).
+ * The browse screen, the player, and scene calibration files access it only through this interface, without needing to know the underlying type.
+ * list() does I/O, so call it on a background thread.
  */
 interface FileSource {
     val label: String
     val rootId: String
     fun list(dirId: String): List<FsEntry>
-    /** 交給播放器的位址（smb:// 或 content://）。 */
+    /** Address handed to the player (smb:// or content://). */
     fun playUri(entry: FsEntry): String
-    /** 同一資料夾內，這支影片的場景校正檔位置。 */
+    /** Location of this video's scene calibration file in the same folder. */
     fun sidecar(dirId: String, baseName: String): SidecarRef
-    /** 資料夾的唯一鍵（含來源），用來記住每個資料夾各自的選項。 */
+    /** Unique key for the folder (including the source), used to remember each folder's options. */
     fun folderKey(dirId: String): String
 }
 
@@ -73,8 +73,8 @@ class SmbFileSource(val profile: SmbProfile, private val startPath: String = "")
 }
 
 /**
- * 使用者透過系統選擇器授權的本機資料夾（手機儲存空間、SD 卡、USB 隨身碟都可以）。
- * App 只能存取這個資料夾，不需要任何儲存權限。
+ * A local folder the user granted through the system picker (phone storage, SD card, and USB drives all work).
+ * The app can only access this folder and needs no storage permission.
  */
 class LocalFileSource(
     context: Context,
@@ -113,7 +113,7 @@ class LocalFileSource(
     override fun folderKey(dirId: String) = DocumentsContract.buildDocumentUriUsingTree(tree, dirId).toString()
 
     companion object {
-        /** 讀取資料夾的顯示名稱。 */
+        /** Reads the folder's display name. */
         fun displayName(context: Context, tree: Uri): String {
             val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             return runCatching {

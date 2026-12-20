@@ -7,16 +7,16 @@ import com.example.vr180.source.SidecarRef
 import org.json.JSONObject
 
 /**
- * 一支影片的場景校正（含影片類型）讀寫：影片旁的校正檔優先，手機另存一份。
- * 播放器與清單畫面共用，規則只寫在這裡。會做 I/O，請在背景執行緒呼叫。
+ * Reads and writes a video's scene calibration (including its type): the sidecar file next to the video takes priority; the phone keeps a copy.
+ * Shared by the player and the list screen; the rules live only here. Does I/O, so call it on a background thread.
  */
 class SceneRepository(private val store: ProfileStore, private val sidecarIo: SidecarIo) {
     enum class Saved { PHONE, BOTH, PHONE_ONLY }
 
-    /** setLayout 的結果。READ_ONLY：影片旁有讀得懂的校正檔但寫不進去，播放時讀到的仍是它，所以類型沒有變。 */
+    /** Result of setLayout. READ_ONLY: a readable sidecar file exists next to the video but cannot be written; playback still reads it, so the type did not change. */
     enum class LayoutResult { SAVED, PHONE_ONLY, READ_ONLY, READ_FAILED }
 
-    /** key：影片旁校正檔的位置（沒有的話用播放網址），也是手機那份的鍵。 */
+    /** key: location of the sidecar file next to the video (the playback URL if there is none); also the key for the phone's copy. */
     fun load(key: String, sidecar: SidecarRef?): SceneCalib? {
         val remote = sidecar?.let { sc ->
             runCatching { sidecarIo.read(sc) }.getOrNull()
@@ -25,7 +25,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
         return remote ?: store.loadScene(key)
     }
 
-    /** 手機一定存；影片旁的校正檔寫不進去（唯讀位置）時回傳 PHONE_ONLY。 */
+    /** Always saved on the phone; returns PHONE_ONLY when the sidecar file next to the video cannot be written (read-only location). */
     fun save(key: String, sidecar: SidecarRef?, s: SceneCalib): Saved {
         store.saveScene(key, s)
         store.saveManualType(key, s.layout)
@@ -35,8 +35,8 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
     }
 
     /**
-     * 只改影片類型，其他校正照舊（清單長按用，沒有使用者按「儲存」，所以比 load 嚴格）：
-     * 讀影片旁的校正檔出錯（不是「不存在」）就不寫，免得用預設值蓋掉原本的校正。
+     * Changes only the video type and keeps the other calibration (used by long-press in the list; there is no user "Save" step, so it is stricter than load):
+     * if reading the sidecar file fails (as opposed to not existing), do not write, so defaults do not overwrite the existing calibration.
      */
     fun setLayout(key: String, sidecar: SidecarRef, layout: VideoLayout): LayoutResult {
         val text = try {
@@ -48,7 +48,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
         val base = remote ?: store.loadScene(key) ?: SceneCalib()
         return when (save(key, sidecar, base.copy(layout = layout))) {
             Saved.PHONE_ONLY -> if (remote != null) {
-                // 播放時讀到的仍是影片旁那份：清單的類型紀錄也照它，不顯示沒生效的設定
+                // Playback still reads the sidecar copy, so the list's type record follows it and does not show a setting that is not in effect
                 store.saveManualType(key, remote.layout)
                 LayoutResult.READ_ONLY
             } else LayoutResult.PHONE_ONLY

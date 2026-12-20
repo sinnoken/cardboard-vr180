@@ -4,8 +4,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
 /**
- * 只允許硬體視訊解碼器。音訊解碼器本來就是軟體實作，必須放行，否則會沒有聲音。
- * 不允許改用軟體解碼：超出硬解能力時由 PlayerActivity 降版，最後一個版本則照樣交給硬體解碼器嘗試。
+ * Only hardware video decoders are allowed. Audio decoders are software anyway and must pass, or there is no sound.
+ * Software decoding is not allowed as a fallback: when a video exceeds hardware decoding, PlayerActivity downgrades the version; the last version is still handed to the hardware decoder.
  */
 object HardwareOnly {
     val codecSelector = MediaCodecSelector { mimeType, requiresSecure, requiresTunneling ->

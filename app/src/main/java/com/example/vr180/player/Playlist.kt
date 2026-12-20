@@ -1,13 +1,13 @@
 package com.example.vr180.player
 
 /**
- * 清單畫面交給播放器的影片清單（照畫面上的排序與篩選），讓播放器切到上一支／下一支。
- * 只放在記憶體：清單可能有上百支，放進 Intent 有大小上限；程序被系統回收後清單就沒了，
- * 播放器仍能用 Intent 裡的資料播目前這支，只是不能切換。
+ * The video list handed from the browse screen to the player (in the on-screen sort and filter order), so the player can switch to the previous or next video.
+ * Kept in memory only: the list may hold hundreds of videos, and an Intent has a size limit. If the system reclaims the process, the list is gone,
+ * but the player can still play the current video from the Intent data; it just cannot switch.
  */
 object Playlist {
     data class Item(
-        val uris: List<String>,     // 由高到低排序的版本
+        val uris: List<String>,     // Versions, sorted from high to low
         val labels: List<String>,
         val sidecar: String,        // SidecarRef.encode()
         val title: String,

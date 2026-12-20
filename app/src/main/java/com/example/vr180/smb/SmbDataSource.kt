@@ -11,10 +11,10 @@ import java.net.SocketTimeoutException
 import com.hierynomus.smbj.share.File as SmbFile
 
 /**
- * 讓 ExoPlayer 直接從 SMB 讀檔（原檔直送，不經 NAS 轉檔）。
- * ExoPlayer 每次只要幾十 KB，若每次都發一個 SMB 請求會被網路延遲拖垮，
- * 所以這裡一次讀 2 MB 進緩衝區再分批交出去，高位元率的 8K 影片才跑得動。
- * 不用更大：跳轉後要讀滿一整塊才交得出第一個位元組，4 MB 在 Wi-Fi 上會讓跳轉後的首幀多等約 0.1–0.3 秒。
+ * Lets ExoPlayer read files directly from SMB (the original file is passed straight through, no NAS transcoding).
+ * ExoPlayer asks for only tens of KB at a time; one SMB request per read would be dragged down by network latency,
+ * so this reads 2 MB into a buffer and hands it out in pieces, which lets high-bitrate 8K videos play.
+ * Not larger: after a seek, a whole block must be read before the first byte can be handed out; on Wi-Fi, 4 MB would add about 0.1 to 0.3 s to the first frame after a seek.
  */
 class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
     private var uri: Uri? = null
@@ -43,7 +43,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
         } catch (e: DataSourceException) {
             throw e
         } catch (e: Exception) {
-            // 連不到、逾時這類 IOException 也要分類：原樣丟出的話 ExoPlayer 一律當成「不明的 I/O 錯誤」
+            // Connection-refused and timeout IOExceptions must also be classified: if rethrown as-is, ExoPlayer treats them all as an "unknown I/O error"
             throw DataSourceException(e, openErrorCode(e))
         }
         chunkLen = 0
@@ -72,7 +72,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
         chunkStart = position
         var filled = 0
         try {
-            // smbj 每次最多讀到 NAS 協商的上限（通常 1–8 MB），不足就繼續讀
+            // smbj reads at most the limit negotiated with the NAS (usually 1 to 8 MB), so keep reading until the request is filled
             while (filled < CHUNK_SIZE) {
                 val r = f.read(chunk, position + filled, filled, CHUNK_SIZE - filled)
                 if (r <= 0) break
@@ -101,7 +101,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
     }
 
     companion object {
-        /** smbj 的錯誤訊息帶 NT 狀態碼名稱：找不到檔案、沒有權限要跟網路斷線分開，播放器才顯示得出真正原因。 */
+        /** smbj error messages include the NT status name: file not found and access denied must be told apart from a network disconnect, so the player shows the real cause. */
         private fun openErrorCode(e: Exception): Int {
             val text = generateSequence<Throwable>(e) { it.cause }.take(8).joinToString(" ") { it.message.orEmpty() }
             return when {

@@ -10,8 +10,8 @@ import com.example.vr180.smb.SmbDataSource
 import java.io.IOException
 
 /**
- * 依位址類型選擇讀取方式：smb:// 走 SMB，content:// 走 Android 內建的本機檔案讀取。
- * 刻意不使用 DefaultDataSource，確保播放器只會讀這兩種來源。
+ * Chooses how to read by address type: smb:// uses SMB, content:// uses Android's built-in local file reading.
+ * Deliberately does not use DefaultDataSource, so the player only ever reads from these two sources.
  */
 class RoutingDataSource(context: Context) : DataSource {
     private val smb = SmbDataSource()

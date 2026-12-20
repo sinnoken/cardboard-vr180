@@ -3,18 +3,18 @@ package com.example.vr180.player
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.VerticalAlignment
 
-// 播放器用到的純計算，放在 Activity 外面才能寫 JVM 單元測試。
+// Pure calculations used by the player, kept outside the Activity so they can be unit-tested on the JVM.
 
-/** 劇院螢幕縮放 1.0 時的水平視角一半（45° → 全寬 90°）。 */
+/** Half horizontal angle of the theater screen at zoom 1.0 (45 degrees gives a full 90-degree width). */
 const val THEATER_HALF_WIDTH_TAN = 1f
 
-/** 左右並排的整張畫面寬高比達到這個值，才是「全寬」並排（每眼半張保留原比例，例如 32:9）；
- *  低於它是「半寬」並排（HSBS，16:9 的畫面裡每眼被壓成一半寬，播放時要拉回 16:9）。 */
+/** A side-by-side frame whose aspect ratio reaches this value counts as full-width side-by-side (each eye keeps its half of the original ratio, e.g. 32:9);
+ *  below it is half-width side-by-side (HSBS: each eye is squeezed to half the width in a 16:9 frame, so playback stretches it back to 16:9). */
 private const val FULL_SBS_MIN_ASPECT = 2.5f
 
 /**
- * 劇院螢幕的半寬、半高（tan 角）。videoAspect 是整張畫面的寬高比。
- * zoom 是控制列的縮放（1.0 = 全寬 90°）。
+ * Half width and half height (tan of the angle) of the theater screen. videoAspect is the aspect ratio of the whole frame.
+ * zoom is the control bar's zoom (1.0 = full width 90 degrees).
  */
 fun theaterScreenHalf(videoAspect: Float, sideBySide: Boolean, zoom: Float): Pair<Float, Float> {
     val fullSbs = sideBySide && videoAspect >= FULL_SBS_MIN_ASPECT
@@ -23,7 +23,7 @@ fun theaterScreenHalf(videoAspect: Float, sideBySide: Boolean, zoom: Float): Pai
     return halfW to halfW / eyeAspect
 }
 
-/** 按住倒退／快轉的時間 → 每次跳多遠：每半秒升一級，10 秒、30 秒、1 分、2 分、5 分、10 分。 */
+/** Hold time on rewind or fast-forward → jump size: the step goes up one level every half second: 10 s, 30 s, 1 min, 2 min, 5 min, 10 min. */
 fun seekStepMs(heldMs: Long): Long = when {
     heldMs < 500 -> 10_000L
     heldMs < 1_000 -> 30_000L
@@ -33,7 +33,7 @@ fun seekStepMs(heldMs: Long): Long = when {
     else -> 600_000L
 }
 
-/** 按住數值項目左右的時間 → 每次連發要走幾格。 */
+/** Hold time on the left or right of a numeric item → how many steps each auto-repeat moves. */
 fun stepsFor(heldMs: Long): Int = when {
     heldMs < 1_000 -> 1
     heldMs < 2_000 -> 3
@@ -41,14 +41,14 @@ fun stepsFor(heldMs: Long): Int = when {
     else -> 12
 }
 
-/** 毫秒 → 「m:ss」，超過一小時「h:mm:ss」。 */
+/** Milliseconds to "m:ss", or "h:mm:ss" beyond one hour. */
 fun fmtTime(ms: Long): String {
     val t = ms / 1000
     val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-/** 畫面往上（up > 0）或往下移動 |up| mm，依基準換算成 lensHeightMm。 */
+/** Moves the picture up (up > 0) or down by |up| mm, converted to lensHeightMm relative to the baseline. */
 fun moveLensVertical(l: LensProfile, up: Float): LensProfile = when (l.alignment) {
     VerticalAlignment.BOTTOM -> l.copy(lensHeightMm = (l.lensHeightMm + up).coerceAtLeast(0f))
     VerticalAlignment.TOP -> l.copy(lensHeightMm = (l.lensHeightMm - up).coerceAtLeast(0f))
@@ -56,8 +56,8 @@ fun moveLensVertical(l: LensProfile, up: Float): LensProfile = when (l.alignment
 }
 
 /**
- * 換鏡片中心的上下基準，同時換算 lensHeightMm，讓鏡片中心在螢幕上的實際位置不變。
- * screenHeightMm 不知道（≤ 0）時只能直接換基準。
+ * Changes the vertical baseline of the lens center and converts lensHeightMm at the same time, so the lens center's actual position on the screen stays the same.
+ * When screenHeightMm is unknown (≤ 0), only the baseline can be changed directly.
  */
 fun changeLensAlignment(l: LensProfile, to: VerticalAlignment, screenHeightMm: Float): LensProfile {
     if (screenHeightMm <= 0f) return l.copy(alignment = to)
@@ -75,11 +75,11 @@ fun changeLensAlignment(l: LensProfile, to: VerticalAlignment, screenHeightMm: F
     return l.copy(alignment = to, lensHeightMm = value)
 }
 
-/** 續播：看不到 5 秒不記；看到最後 30 秒當作看完，下次從頭。durMs ≤ 0（片長不明）時只看前一條。 */
+/** Resume: a watch under 5 seconds is not recorded; watching the last 30 seconds counts as finished, so the next play starts from the beginning. If durMs ≤ 0 (unknown length), only the first rule applies. */
 fun worthResuming(posMs: Long, durMs: Long): Boolean =
     posMs >= 5_000 && (durMs <= 0 || posMs < durMs - 30_000)
 
-/** 角度換到 (-180, 180]。 */
+/** Normalizes an angle to (-180, 180]. */
 fun wrap180(v: Float): Float {
     var x = v
     while (x > 180f) x -= 360f

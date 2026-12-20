@@ -20,16 +20,16 @@ import java.util.concurrent.TimeUnit
 data class SmbEntry(val name: String, val isDir: Boolean, val size: Long, val modifiedMs: Long)
 
 /**
- * 管理單一 NAS 的 SMB 連線（SMB2/3，透過 smbj）。所有方法都會做網路 I/O，請在背景執行緒呼叫。
- * 影片位址統一用 smb://host/share/path 表示，交給 SmbDataSource 播放。
+ * Manages the SMB connection to a single NAS (SMB2/3, via smbj). All methods do network I/O, so call them on a background thread.
+ * Video addresses are uniformly written as smb://host/share/path and handed to SmbDataSource for playback.
  */
 object SmbRepository {
     private val client = SMBClient(
         SmbConfig.builder()
-            // Android 內建的 BouncyCastle 被裁減過，必須指定完整版
+            // Android's built-in BouncyCastle is trimmed down, so the full version must be specified
             .withSecurityProvider(BCSecurityProvider())
             .withMultiProtocolNegotiate(true)
-            .withReadBufferSize(8 * 1024 * 1024)   // 實際上限取決於 NAS 協商結果
+            .withReadBufferSize(8 * 1024 * 1024)   // Actual limit depends on the NAS's negotiated result
             .withTimeout(30, TimeUnit.SECONDS)
             .withSoTimeout(30, TimeUnit.SECONDS)
             .build()
@@ -40,12 +40,12 @@ object SmbRepository {
     private var session: Session? = null
     private val shares = HashMap<String, DiskShare>()
 
-    /** 目前的連線是不是這個主機與分享資料夾（同一處可能存了不同帳號，已經連上的不要換掉）。 */
+    /** Whether the current connection is to this host and share (the same place may have been saved with different accounts; an existing connection is not switched). */
     fun isConfiguredFor(host: String?, share: String?): Boolean =
         conn?.let { it.host == host && it.share == share } ?: false
 
     fun configure(c: SmbConnection) {
-        // 播放器在主執行緒呼叫：設定沒變（幾乎都是這樣）就不碰鎖，免得 NAS 很慢時卡在另一條執行緒的連線上
+        // Called on the main thread by the player: if the settings have not changed (almost always), skip the lock, so a slow NAS cannot block the main thread on a connection held by another thread
         if (c == conn) return
         synchronized(this) {
             if (c != conn) {
@@ -61,7 +61,7 @@ object SmbRepository {
         shares[shareName]?.let { if (it.isConnected) return it }
 
         val cn = connection?.takeIf { it.isConnected } ?: run {
-            // 先用 6 秒試連 445 埠：位址打錯時很快就回報，不用等 smbj 的 30 秒逾時
+            // Test port 445 first with a 6 s timeout: a mistyped address is reported quickly, without waiting for smbj's 30 s timeout
             java.net.Socket().use { it.connect(java.net.InetSocketAddress(c.host, 445), 6_000) }
             client.connect(c.host)
         }.also {
@@ -95,7 +95,7 @@ object SmbRepository {
         )
     }
 
-    /** 讀小檔（例如 sidecar 校正檔）。檔案不存在時回傳 null。 */
+    /** Reads a small file (e.g. a sidecar calibration file). Returns null if the file does not exist. */
     fun readText(uri: Uri): String? {
         val (host, shareName, path) = parse(uri)
         val s = share(host, shareName)
@@ -103,7 +103,7 @@ object SmbRepository {
         openRead(uri).use { f -> return f.getInputStream().use { it.readBytes() }.toString(Charsets.UTF_8) }
     }
 
-    /** 寫小檔；NAS 共用資料夾唯讀時會丟出例外。 */
+    /** Writes a small file; throws an exception if the NAS share is read-only. */
     fun writeText(uri: Uri, text: String) {
         val (host, shareName, path) = parse(uri)
         share(host, shareName).openFile(
