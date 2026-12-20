@@ -92,15 +92,15 @@ class PlayerActivity : ComponentActivity() {
     private var controllerChoice = ControllerChoice.AUTO
     private val menu = VrMenu()
     private val io = Executors.newSingleThreadExecutor()
-    private var playlistIndex = -1
+    @Volatile private var playlistIndex = -1
 
     private var player: ExoPlayer? = null
     private lateinit var trackSelector: DefaultTrackSelector
     private var videoSurface: Surface? = null
 
-    private var uris = listOf<String>()
+    @Volatile private var uris = listOf<String>()
     private var labels = listOf<String>()
-    private var sidecar: SidecarRef? = null
+    @Volatile private var sidecar: SidecarRef? = null
     private lateinit var sidecarIo: SidecarIo
     private lateinit var scenes: SceneRepository
     private lateinit var videoType: VideoTypeDetector   // onCreate 建好 renderer 後才建立
@@ -129,7 +129,11 @@ class PlayerActivity : ComponentActivity() {
             player?.let { p ->
                 val pos = p.currentPosition
                 val dur = p.duration.coerceAtLeast(0L)
-                if (pos / 1000 != posMs / 1000 || dur != durMs) { posMs = pos; durMs = dur; refreshStatus() }
+                if (pos / 1000 != posMs / 1000 || dur != durMs) {
+                    posMs = pos; durMs = dur
+                    // 時間只顯示在主控制列的進度列：其他頁每秒整張重畫上傳是浪費（校正時可能掉幀）
+                    if (::glView.isInitialized) glView.queueEvent { if (menu.page === mainPage) menu.invalidate() }
+                }
             }
             ui.postDelayed(this, 500)
         }
@@ -718,18 +722,26 @@ class PlayerActivity : ComponentActivity() {
 
     private val sceneKey get() = sidecar?.key ?: uris.first()
 
+    /** 主執行緒。位置在排入時取：NAS 慢、讀完前已經換片時，舊影片的校正不套用到新影片。 */
     private fun loadScene() {
+        val key = sceneKey
+        val sc = sidecar
         io.execute {
-            renderer.scene = scenes.load(sceneKey, sidecar) ?: SceneCalib()
+            val s = scenes.load(key, sc) ?: SceneCalib()
+            if (key != sceneKey) return@execute
+            renderer.scene = s
             sceneLoaded = true
-            videoType.rememberAutoType()
+            videoType.rememberAutoTypeNow()
             runOnUiThread { refreshStatus() }
         }
     }
 
+    /** 位置在排入時取：存檔前已經換片，也是存到原本那支影片。 */
     private fun saveScene(s: SceneCalib) {
+        val key = sceneKey
+        val sc = sidecar
         io.execute {
-            message = getString(when (scenes.save(sceneKey, sidecar, s)) {
+            message = getString(when (scenes.save(key, sc, s)) {
                 SceneRepository.Saved.PHONE -> R.string.player_scene_saved_phone
                 SceneRepository.Saved.BOTH -> R.string.player_scene_saved_both
                 SceneRepository.Saved.PHONE_ONLY -> R.string.player_scene_saved_phone_only

@@ -31,10 +31,14 @@ internal class VideoTypeDetector(
     /** 完整判斷的結果；換片時清掉，還沒拿到檔頭就不記。 */
     @Volatile private var detectedLayout: VideoLayout? = null
 
-    /** 主執行緒：開始播放或換片時，先用檔名暫定，檔頭出來前畫面也盡量是對的。 */
+    /**
+     * 主執行緒：開始播放或換片時呼叫。第一支影片先用檔名暫定，檔頭出來前畫面也盡量是對的。
+     * 換片時畫面還停在上一支的最後一格，類型不先改，否則那一格會被用新類型畫（例如 2D 畫面被切半貼成半球）；
+     * 新影片的檔頭一定在第一格之前判斷完（autoFromFormat 也包含檔名規則）。
+     */
     fun autoFromName() {
         detectedLayout = null
-        renderer.autoLayout = VideoTypeRules.fromName(host.videoTitle) ?: VideoLayout.VR180
+        if (!renderer.hasVideo) renderer.autoLayout = VideoTypeRules.fromName(host.videoTitle) ?: VideoLayout.VR180
     }
 
     /** 主執行緒：軌道變更時呼叫；有選中的影片軌（Media3 已解析檔頭）就完整判斷。 */
@@ -59,15 +63,29 @@ internal class VideoTypeDetector(
     /**
      * 讓清單的類型紀錄跟這次實際讀到的設定一致：手動設定（可能是升級前或別支手機設的）記成手動；
      * 自動時清掉舊的手動紀錄，再記下判斷結果。校正還沒讀到時，等讀到再記。
+     * 值在呼叫當下取，換片後才執行也不會寫到新影片。回傳 null 代表現在還不能記。
      */
-    fun rememberAutoType() {
-        if (!host.sceneLoaded) return
+    private fun typeRecord(): (() -> Unit)? {
+        if (!host.sceneLoaded) return null
         val layout = renderer.scene.layout
         val detected = detectedLayout
         val key = host.sceneKey
-        io.execute {
+        return {
             store.saveManualType(key, layout)
             if (layout == VideoLayout.AUTO && detected != null) store.saveAutoType(key, detected)
         }
+    }
+
+    /** 主執行緒：排到 io 執行緒寫。 */
+    private fun rememberAutoType() {
+        typeRecord()?.let { write -> io.execute { write() } }
+    }
+
+    /**
+     * io 執行緒：直接寫（讀完校正時用）。不再排一個 io 工作：播放器關閉後 io 已經 shutdown，
+     * 晚回來的讀取若再排工作會丟 RejectedExecutionException，沒人接就整個 App 閃退。
+     */
+    fun rememberAutoTypeNow() {
+        typeRecord()?.invoke()
     }
 }

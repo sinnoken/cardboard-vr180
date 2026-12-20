@@ -73,8 +73,10 @@ Cross-thread rules:
 
 - Compose runs on the main thread. Directory listing and SMB connection tests run as coroutines on `Dispatchers.IO`.
 - All `ProfileStore` methods are `@Synchronized`; both the main-thread screens and the player's `io` thread call them.
-- `SmbRepository` is an app-wide singleton that keeps only one NAS connection. `configure()`, `share()`, and `closeAll()` are
-  `@Synchronized`; listing and read/write run on the caller's background thread.
+  The lock is per instance (`MainActivity` and `PlayerActivity` each create one); across instances, files are safe to read because every write goes to a temp file that is then renamed.
+- `SmbRepository` is an app-wide singleton that keeps only one NAS connection. `share()` and `closeAll()` are `@Synchronized`;
+  `configure()` first compares with the `@Volatile` current connection without locking (the player calls it on the main thread) and locks only to switch.
+  Listing and read/write run on the caller's background thread.
 - `SmbDiscovery` is created per search and used on the main thread; NsdManager callbacks are posted to the main thread.
   Services are resolved one at a time (older systems allow only one active resolve), and the Wi-Fi multicast lock is held only while searching.
 - When the player starts and no saved connection matches the video's host and share (it was edited or deleted meanwhile), it shows a message instead of connecting.
@@ -127,8 +129,8 @@ Cross-thread rules:
 - `SmbDataSource` reads 2 MiB from the NAS into a buffer at a time and hands it to ExoPlayer in pieces, so requests of a few tens of KB are not dragged down by network latency.
   The smbj per-read limit is negotiated with the NAS; if it is under 2 MiB, reading continues. The block is not made larger: after a seek, a full block must be read before the first byte can be returned.
 - When opening an smb file, smbj errors are classified by NT status code: `STATUS_OBJECT_NAME_NOT_FOUND`/`STATUS_OBJECT_PATH_NOT_FOUND`
-  → `IO_FILE_NOT_FOUND`, `STATUS_ACCESS_DENIED`/`STATUS_LOGON_FAILURE` → `IO_NO_PERMISSION`,
-  others → `IO_NETWORK_CONNECTION_FAILED`. The player shows the cause based on the error code.
+  → `IO_FILE_NOT_FOUND`, `STATUS_ACCESS_DENIED`/`STATUS_LOGON_FAILURE` → `IO_NO_PERMISSION`, a `SocketTimeoutException` in the cause chain
+  → `IO_NETWORK_CONNECTION_TIMEOUT`, others (including connection failures) → `IO_NETWORK_CONNECTION_FAILED`. The player shows the cause based on the error code.
 - When the player is created and there is an `smb://` URI, it configures `SmbRepository` from the `connections.json` entry whose host and share match the URI, unless the repository is already
   connected to that host and share (another account may be in use): after the system kills the process and the user returns straight to the player, the singleton is empty.
   If no entry matches, it does not connect and shows a message (see the threading section).
@@ -268,8 +270,8 @@ Other actions are checked in order:
 2. During "Set forward", `SELECT` (for touch, only when the gaze is not on any item) sets the current gaze as straight ahead.
 3. Menu closed:
    - `SELECT`/`BACK` open the main menu.
-   - Left/right: when the lens calibration panel is hidden, switch test patterns; otherwise seek. While held, at most one jump every 400 ms,
-     with distance by hold time: < 1 s 10 s, < 2 s 30 s, < 3 s 1 min, < 4 s 2 min, then 5 min (`holdSeek`).
+   - Left/right: when the lens calibration panel is hidden, switch test patterns; otherwise seek. While held, at most one jump every 300 ms
+     (`SEEK_HOLD_INTERVAL_MS`), with distance by hold time from `seekStepMs`: < 0.5 s 10 s, < 1 s 30 s, < 1.5 s 1 min, < 2 s 2 min, < 2.5 s 5 min, then 10 min (`holdSeek`).
    - Up/down (initial press only; no action while the calibration panel is hidden): switch to the previous/next video in `Playlist`.
 4. Touch with the gaze not on any item: closes the menu on the main menu; ignored on calibration pages (to avoid accidentally hitting buttons such as "Reset all").
 5. Passed to `VrMenu.handle`. When holding left/right with focus on a value item, the steps per repeat depend on hold time:

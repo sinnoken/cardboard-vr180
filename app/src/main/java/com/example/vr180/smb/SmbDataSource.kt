@@ -7,6 +7,7 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
+import java.net.SocketTimeoutException
 import com.hierynomus.smbj.share.File as SmbFile
 
 /**
@@ -39,9 +40,10 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
             position = dataSpec.position
             bytesRemaining =
                 if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.length else size - position
-        } catch (e: IOException) {
+        } catch (e: DataSourceException) {
             throw e
         } catch (e: Exception) {
+            // 連不到、逾時這類 IOException 也要分類：原樣丟出的話 ExoPlayer 一律當成「不明的 I/O 錯誤」
             throw DataSourceException(e, openErrorCode(e))
         }
         chunkLen = 0
@@ -107,6 +109,8 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
                     PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
                 "STATUS_ACCESS_DENIED" in text || "STATUS_LOGON_FAILURE" in text ->
                     PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+                generateSequence<Throwable>(e) { it.cause }.take(8).any { it is SocketTimeoutException } ->
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 else -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
             }
         }

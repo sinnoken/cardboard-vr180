@@ -62,6 +62,7 @@ import com.example.vr180.source.VideoTypeRules
 import com.example.vr180.source.SmbFileSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -157,6 +158,8 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // 舊的掃描已被取消、卻以一般例外結束時，不能把錯誤寫到新資料夾的畫面上
+            ensureActive()
             error = friendlyError(context, e)
         }
         loading = false
