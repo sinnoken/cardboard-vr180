@@ -17,36 +17,11 @@ Developer documentation (architecture, data formats, build details) is in [docs/
 
 ## Installation
 
-### Build on GitHub (no Android Studio needed)
+1. Download the APK (`VR180Player-X.Y.Z.apk`) of the latest release from the [Releases](https://github.com/sinnoken/cardboard-vr180/releases/latest) page.
+2. Copy it to the phone and install it (allow "Install unknown apps").
 
-The project includes `.github/workflows/build.yml`. After you push to GitHub, it builds automatically in the cloud.
-
-1. Create a new repository on GitHub (private recommended) and push the whole folder.
-2. Open the repository's **Actions** tab. "Build APK" is running (about 5–10 minutes).
-3. When it finishes, open that run and download `VR180Player` under **Artifacts** at the bottom of the page (a zip that contains the APK; it is named `VR180Player-random-key` until you set up the fixed signing key below).
-4. Copy the APK to the phone and install it (allow "Install unknown apps").
-
-If the build fails, open the failed step to see the error message.
-
-### Fixed signing key (optional)
-
-Each cloud build generates a new debug key, so a new version cannot be installed over an old one.
-To install over the old version, generate a key once on your computer and store it in GitHub Secrets:
-
-```bash
-keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
-  -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-base64 -w0 debug.keystore   # copy the output
-```
-
-In the repository, go to **Settings → Secrets and variables → Actions**, add `DEBUG_KEYSTORE_BASE64`, and paste the output.
-
-### Build with Android Studio
-
-1. Open this folder with the latest Android Studio (it must support the AGP version the project uses; see `gradle/libs.versions.toml`).
-2. The project does not include a `gradlew` executable. Android Studio handles it from `gradle/wrapper/gradle-wrapper.properties`.
-   For command-line builds, see [docs/development.md](docs/development.md#command-line-build).
-3. Connect the phone and run.
+Every release is signed with the same key, so a new version installs over the old one and keeps your settings and calibration.
+To build the app yourself, see [docs/development.md](docs/development.md#building-the-apk).
 
 ## Network and permissions
 

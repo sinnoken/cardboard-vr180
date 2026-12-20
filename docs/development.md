@@ -21,6 +21,39 @@ Key build settings:
 - BouncyCastle, a dependency of smbj, brings duplicate `META-INF` files. They are excluded in `packaging.resources.excludes`.
 - No Google Play services, analytics, ads, or crash reporting dependencies. Keep it that way when adding dependencies.
 
+## Building the APK
+
+Releases on GitHub are the normal way to install. To build your own APK:
+
+### On GitHub (no Android Studio needed)
+
+`.github/workflows/build.yml` builds on every push. In a fork or your own copy of the repository:
+
+1. Open the **Actions** tab; "Build APK" runs after each push.
+2. When it finishes, download `VR180Player` under **Artifacts** at the bottom of the run page (a zip that contains the APK).
+   Without the fixed signing key below, it is named `VR180Player-random-key`.
+3. Copy the APK to the phone and install it (allow "Install unknown apps").
+
+### Fixed signing key
+
+Without it, each cloud build generates a new debug key, so a new build cannot be installed over an old one.
+Generate a key once and store it in GitHub Secrets:
+
+```bash
+keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+  -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+base64 -w0 debug.keystore   # copy the output
+```
+
+In the repository, go to **Settings → Secrets and variables → Actions**, add `DEBUG_KEYSTORE_BASE64`, and paste the output.
+The release build is signed with the same key (see [CI](#ci-githubworkflowsbuildyml)).
+
+### With Android Studio
+
+1. Open this folder with the latest Android Studio (it must support the AGP version the project uses; see `gradle/libs.versions.toml`).
+2. The project does not include a `gradlew` executable. Android Studio handles it from `gradle/wrapper/gradle-wrapper.properties`.
+3. Connect the phone and run.
+
 ## Command-line build
 
 The project does not include `gradlew`. Before the first command-line build, generate the wrapper locally with an installed Gradle, using

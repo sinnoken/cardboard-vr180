@@ -17,36 +17,11 @@
 
 ## 安裝
 
-### 在 GitHub 上編譯（不用裝 Android Studio）
+1. 到 [Releases](https://github.com/sinnoken/cardboard-vr180/releases/latest) 頁面下載最新版本的 APK（`VR180Player-X.Y.Z.apk`）。
+2. 傳到手機安裝（需允許「安裝不明來源的應用程式」）。
 
-專案已附 `.github/workflows/build.yml`，推上 GitHub 後會自動在雲端編譯。
-
-1. 在 GitHub 建立一個新的儲存庫（建議設為私人），把整個資料夾推上去。
-2. 打開儲存庫的 **Actions** 分頁，會看到「Build APK」正在執行（約 5–10 分鐘）。
-3. 完成後點進該次執行，在頁面下方 **Artifacts** 下載 `VR180Player`（是個 zip，裡面是 APK；還沒設定下面的固定簽章金鑰時，名稱是 `VR180Player-random-key`）。
-4. 把 APK 傳到手機安裝（需允許「安裝不明來源的應用程式」）。
-
-編譯失敗時，點開失敗的步驟就能看到錯誤訊息。
-
-### 固定簽章（選用）
-
-雲端每次編譯都會產生新的除錯金鑰，新版無法直接覆蓋安裝舊版。
-想直接覆蓋安裝的話，在自己電腦產生一次金鑰並存進 GitHub Secrets：
-
-```bash
-keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
-  -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-base64 -w0 debug.keystore   # 把輸出內容複製起來
-```
-
-到儲存庫 **Settings → Secrets and variables → Actions** 新增 `DEBUG_KEYSTORE_BASE64`，貼上剛才的內容。
-
-### 用 Android Studio 建置
-
-1. 用最新版 Android Studio 開啟此資料夾（需支援專案使用的 AGP 版本，見 `gradle/libs.versions.toml`）。
-2. 專案沒有附 `gradlew` 執行檔；Android Studio 會依 `gradle/wrapper/gradle-wrapper.properties` 自動處理。
-   命令列建置見 [docs/development.md](docs/development.md#command-line-build)。
-3. 接上手機執行。
+每個版本都用同一把金鑰簽章，新版可以直接覆蓋安裝，設定和校正都會保留。
+想自己編譯的話，見 [docs/development.md](docs/development.md#building-the-apk)。
 
 ## 網路與權限
 
