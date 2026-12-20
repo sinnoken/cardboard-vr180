@@ -38,8 +38,8 @@ fun GyroTestScreen(store: ProfileStore) {
     var progress by remember { mutableFloatStateOf(0f) }
     var result by remember { mutableStateOf<String?>(null) }
     var device by remember { mutableStateOf(store.loadDevice()) }
-    var prediction by remember { mutableFloatStateOf(device.predictionMs) }
     val predictionState = rememberSliderState(value = device.predictionMs, trackRange = 0f..60f)
+    val prediction = predictionState.value
 
     DisposableEffect(Unit) { onDispose { meter.stop() } }
 
@@ -79,9 +79,9 @@ fun GyroTestScreen(store: ProfileStore) {
         Text("%.0f ms".format(prediction))
         Slider(
             state = predictionState,
-            onValueChange = { predictionState.value = it; prediction = it },
+            onValueChange = { predictionState.value = it },
             onValueChangeFinished = {
-                device = store.loadDevice().copy(predictionMs = prediction)
+                device = store.loadDevice().copy(predictionMs = predictionState.value)
                 store.saveDevice(device)
             },
         )

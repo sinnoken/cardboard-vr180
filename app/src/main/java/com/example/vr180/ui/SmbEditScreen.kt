@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -121,8 +122,10 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
             label = { Text(stringResource(R.string.ui_home_share)) }, singleLine = true)
         OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.ui_home_user)) }, singleLine = true)
+        // Hidden: mask every character at once, like the previous password field (System briefly shows each one).
         OutlinedSecureTextField(pass, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.ui_home_password)) })
+            label = { Text(stringResource(R.string.ui_home_password)) },
+            textObfuscationMode = TextObfuscationMode.Hidden)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.ui_smb_name)) }, singleLine = true)
 

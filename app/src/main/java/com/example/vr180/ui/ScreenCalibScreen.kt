@@ -45,10 +45,12 @@ fun ScreenCalibScreen(store: ProfileStore) {
     val systemPxPerMm = (dm.xdpi + dm.ydpi) / 2f / 25.4f
     val device = remember { store.loadDevice() }
     // The slider state is the single source of truth: the slider and the +/- buttons both write it.
+    // Auto-snap clamps every write to trackRange; turn it off so the +/- buttons can still go past ±15%
+    // (phones whose reported density is further off, or values saved that way). Dragging still clamps.
     val scaleState = rememberSliderState(
         value = if (device.pxPerMm > 0f) device.pxPerMm / systemPxPerMm else 1f,
         trackRange = 0.85f..1.15f,
-    )
+    ).also { it.shouldAutoSnap = false }
     val scale = scaleState.value
     var saved by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
