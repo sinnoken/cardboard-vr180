@@ -232,22 +232,6 @@ Same for NAS and local folders.
 - Scene calibration is stored next to the video in `trip.vr180.json` (shared by all variants and portable across phones). A copy is also kept on the phone.
   Playback reads the file next to the video first. If the folder is read-only, it is saved only on the phone. For the format, see [docs/data-formats.md](docs/data-formats.md#scene-calibration-file).
 
-### Make a 5.7K phone version (ffmpeg)
-
-The effective resolution of a phone in Cardboard is around 5.7K. The extra detail in 8K is barely visible, yet 8K is the most likely to exceed hardware decoding limits.
-
-```bash
-# CPU (best quality)
-ffmpeg -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
-  -c:v libx265 -crf 20 -preset slow -pix_fmt yuv420p10le -tag:v hvc1 \
-  -c:a copy trip_5.7K.mp4
-
-# NVIDIA GPU (much faster)
-ffmpeg -hwaccel cuda -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
-  -c:v hevc_nvenc -preset p5 -cq 22 -pix_fmt p010le -tag:v hvc1 \
-  -c:a copy trip_5.7K.mp4
-```
-
 ## Known limitations
 
 - The SMB password is stored in plain text in the app's private directory (other apps cannot read it, but a rooted phone can).

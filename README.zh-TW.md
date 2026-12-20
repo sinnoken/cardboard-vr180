@@ -230,22 +230,6 @@ NAS 與本機資料夾相同。
 - 場景校正存在影片旁的 `trip.vr180.json`（所有版本共用、換手機也帶得走），手機上也會留一份。
   播放時優先讀影片旁的檔案；資料夾唯讀時只存在手機。格式見 [docs/data-formats.md](docs/data-formats.md#scene-calibration-file)。
 
-### 轉出 5.7K 手機版（ffmpeg）
-
-手機在 Cardboard 上的實際解析度大約落在 5.7K 左右，8K 多出的細節幾乎看不到，卻最容易超出硬解能力。
-
-```bash
-# CPU（品質最好）
-ffmpeg -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
-  -c:v libx265 -crf 20 -preset slow -pix_fmt yuv420p10le -tag:v hvc1 \
-  -c:a copy trip_5.7K.mp4
-
-# NVIDIA 顯示卡（快很多）
-ffmpeg -hwaccel cuda -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
-  -c:v hevc_nvenc -preset p5 -cq 22 -pix_fmt p010le -tag:v hvc1 \
-  -c:a copy trip_5.7K.mp4
-```
-
 ## 已知限制
 
 - SMB 密碼以明文存在 App 私有目錄（其他 App 讀不到，但已 root 的手機可以）。
