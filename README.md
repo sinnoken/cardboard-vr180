@@ -248,14 +248,6 @@ ffmpeg -hwaccel cuda -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
   -c:a copy trip_5.7K.mp4
 ```
 
-## Test video
-
-`tools/make_test_video.sh` generates a 10-second 4K test video (blue background for the left eye, red for the right, a yellow line marking straight ahead,
-and labels at 60° up, down, left, and right). Use it to check that the eyes are not swapped, the orientation is correct, and the image stays fixed when you turn your head. It requires ffmpeg. For details, see
-[docs/development.md](docs/development.md#test-tools).
-A ready-made file is attached to GitHub Releases (`vr180_test_4K.mp4`).
-The test video is under 50 MB, so the video list hides it by default. Turn off "Hide under 50 MB" to see it.
-
 ## Known limitations
 
 - The SMB password is stored in plain text in the app's private directory (other apps cannot read it, but a rooted phone can).

@@ -121,14 +121,3 @@ If an update needs a code change (for example a higher `compileSdk`), push the c
   Release notes are built from these prefixes (see [Releases](#releases)); subjects without a prefix still appear, under "Other".
 - Changes go through a pull request so they are reviewed and built before reaching `main`.
 - Update the user documentation in the same change: `README.md` and `README.zh-TW.md` together, and the spec documents listed in [docs/README.md](README.md).
-
-## Test tools
-
-`tools/make_test_video.sh [output file name]` uses ffmpeg to generate an equirectangular side-by-side VR180 test video:
-
-- 1920×1920 per eye (180°×180°), 3840×1920 in total, 30 fps, 10 seconds, H.264 (High profile, level 5.1), no audio.
-- Blue background for the left eye, red for the right, a grid line every 30°, a yellow crosshair marking straight ahead, labels `LEFT 60`, `RIGHT 60`, `UP 60`, `DOWN 60`,
-  and elapsed seconds.
-- Requires ffmpeg and the DejaVu font (the script hardcodes `/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf`).
-
-For how users use this test video, see [the README's "Test video"](../README.md#test-video).

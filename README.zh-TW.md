@@ -246,14 +246,6 @@ ffmpeg -hwaccel cuda -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
   -c:a copy trip_5.7K.mp4
 ```
 
-## 測試影片
-
-`tools/make_test_video.sh` 會產生一支 10 秒的 4K 測試片（左眼藍底、右眼紅底，黃線是正前方，
-標示上下左右 60°），用來確認左右眼沒接反、方向正確、轉頭時畫面固定。需要 ffmpeg，細節見
-[docs/development.md](docs/development.md#test-tools)。
-現成的檔案附在 GitHub Releases（`vr180_test_4K.mp4`）。
-測試片小於 50 MB，影片清單預設會隱藏，要先關掉「隱藏小於 50 MB」才看得到。
-
 ## 已知限制
 
 - SMB 密碼以明文存在 App 私有目錄（其他 App 讀不到，但已 root 的手機可以）。
