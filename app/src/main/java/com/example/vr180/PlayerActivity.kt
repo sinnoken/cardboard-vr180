@@ -19,7 +19,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -41,18 +40,13 @@ import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VideoLayout
 import com.example.vr180.model.labelRes
-import com.example.vr180.source.MediaInfo
-import com.example.vr180.source.VideoTypeRules
-import com.example.vr180.model.VerticalAlignment
-import com.example.vr180.model.displayName
 import com.example.vr180.player.HardwareOnly
 import com.example.vr180.player.Playlist
-import com.example.vr180.player.changeLensAlignment
+import com.example.vr180.player.VideoTypeDetector
+import com.example.vr180.player.VideoTypeHost
 import com.example.vr180.player.fmtTime
-import com.example.vr180.player.moveLensVertical
 import com.example.vr180.player.seekStepMs
 import com.example.vr180.player.stepsFor
-import com.example.vr180.player.wrap180
 import com.example.vr180.render.M3
 import com.example.vr180.render.VrRenderer
 import com.example.vr180.smb.LocalNetworkPermission
@@ -62,6 +56,8 @@ import com.example.vr180.source.ORIGINAL_LABEL
 import com.example.vr180.source.SidecarIo
 import com.example.vr180.source.SidecarRef
 import com.example.vr180.tracking.HeadTracker
+import com.example.vr180.vrui.CalibrationHost
+import com.example.vr180.vrui.CalibrationPages
 import com.example.vr180.vrui.Icon
 import com.example.vr180.vrui.MenuItem
 import com.example.vr180.vrui.MenuPage
@@ -69,9 +65,7 @@ import com.example.vr180.vrui.NavAction
 import com.example.vr180.vrui.PageStyle
 import com.example.vr180.vrui.VrMenu
 import java.util.concurrent.Executors
-import kotlin.math.atan2
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * VR 播放畫面。執行緒分工：
@@ -87,7 +81,6 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_SIDECAR = "sidecar"     // 場景校正檔位置（SidecarRef.encode()）
         const val EXTRA_TITLE = "title"
         const val EXTRA_PLAYLIST_INDEX = "playlistIndex"    // 在 Playlist.items 裡的位置，-1 = 沒有清單
-        private const val CALIB_PANEL_PITCH = -36f
         private const val SEEK_HOLD_INTERVAL_MS = 300L
     }
 
@@ -110,6 +103,7 @@ class PlayerActivity : ComponentActivity() {
     private var sidecar: SidecarRef? = null
     private lateinit var sidecarIo: SidecarIo
     private lateinit var scenes: SceneRepository
+    private lateinit var videoType: VideoTypeDetector   // onCreate 建好 renderer 後才建立
     @Volatile private var videoTitle = ""     // 主執行緒寫（切換影片），GL 執行緒畫標題時讀
     private var variantIndex = 0
     private var failedVariant = -1
@@ -144,9 +138,20 @@ class PlayerActivity : ComponentActivity() {
     // 以下只在 GL 執行緒存取
     private var lastHead = M3.identity()
     private var replaceMenu = false
-    private var lensBeforeEdit: LensProfile? = null
-    private var sceneBeforeEdit: SceneCalib? = null
-    private var aiming = false                      // 「設定正前方」等待使用者按鍵
+
+    private val calib = CalibrationPages(this, object : CalibrationHost {
+        override val renderer: VrRenderer get() = this@PlayerActivity.renderer
+        override val menu: VrMenu get() = this@PlayerActivity.menu
+        override val lastHead: FloatArray get() = this@PlayerActivity.lastHead
+        override val sceneLoaded: Boolean get() = this@PlayerActivity.sceneLoaded
+        override fun postMessage(text: String) {
+            message = text
+            runOnUiThread { refreshStatus() }
+        }
+        override fun saveScene(s: SceneCalib) = this@PlayerActivity.saveScene(s)
+        override fun saveLens(l: LensProfile) { io.execute { store.upsertActive(l) } }
+        override fun backToMain() = this@PlayerActivity.backToMain()
+    })
 
     // ------------------------------------------------------------------ 生命週期
 
@@ -180,7 +185,13 @@ class PlayerActivity : ComponentActivity() {
             uiF = menu.f; uiR = menu.r; uiU = menu.u; uiHalf = menu.half
             frameHook = { head -> onGlFrame(head) }
         }
-        autoFromName()
+        videoType = VideoTypeDetector(store, io, renderer, object : VideoTypeHost {
+            override val videoTitle: String get() = this@PlayerActivity.videoTitle
+            override val sceneLoaded: Boolean get() = this@PlayerActivity.sceneLoaded
+            override val sceneKey: String get() = this@PlayerActivity.sceneKey
+            override fun refreshStatus() = this@PlayerActivity.refreshStatus()
+        })
+        videoType.autoFromName()
 
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -286,19 +297,19 @@ class PlayerActivity : ComponentActivity() {
             // 鏡片校正時倒退／快轉鍵用來切換測試圖樣（面板收起時也可以），其他時候跳 10 秒
             VrAction.SEEK_BACK, VrAction.SEEK_FWD -> {
                 val d = if (a == VrAction.SEEK_FWD) 1 else -1
-                if (menu.page === lensPage) cyclePattern(d) else runOnUiThread { seekBy(d * 10_000L) }
+                if (menu.page === calib.lensPage) cyclePattern(d) else runOnUiThread { seekBy(d * 10_000L) }
             }
             VrAction.TRIGGER -> when {
                 menu.concealed -> showMenu()
-                menu.visible || aiming -> handleOnGl(VrAction.SELECT, fromTap, heldMs)
+                menu.visible || calib.aiming -> handleOnGl(VrAction.SELECT, fromTap, heldMs)
                 else -> runOnUiThread { playButton() }
             }
             VrAction.RECENTER -> { tracker.recenter(); replaceMenu = menu.visible }
             // 校正頁按選單鍵只收起面板、保留修改，再按一次回到同一頁；放棄修改只有 B 與「取消」
             VrAction.MENU -> when {
                 menu.concealed -> showMenu()
-                menu.visible && isCalibPage(menu.page) -> {
-                    if (aiming) { aiming = false; menu.open(scenePage) }
+                menu.visible && calib.isCalibPage(menu.page) -> {
+                    if (calib.aiming) { calib.aiming = false; menu.open(calib.scenePage) }
                     menu.conceal()
                 }
                 menu.visible -> closeMenu()
@@ -307,13 +318,13 @@ class PlayerActivity : ComponentActivity() {
             else -> {
                 if (menu.concealed && (a == VrAction.SELECT || a == VrAction.BACK)) {
                     showMenu()
-                } else if (aiming && a == VrAction.SELECT && !(fromTap && menu.isGazingAtItem())) {
-                    captureFront()
+                } else if (calib.aiming && a == VrAction.SELECT && !(fromTap && menu.isGazingAtItem())) {
+                    calib.captureFront()
                 } else if (!menu.visible) {
                     when (a) {
                         VrAction.SELECT, VrAction.BACK -> showMenu()
                         // 鏡片校正面板收起時畫面是測試圖樣，左右改成切換圖樣（單手配置沒有倒退／快轉鍵）
-                        VrAction.LEFT, VrAction.RIGHT -> if (menu.concealed && menu.page === lensPage) {
+                        VrAction.LEFT, VrAction.RIGHT -> if (menu.concealed && menu.page === calib.lensPage) {
                             if (heldMs == 0L) cyclePattern(if (a == VrAction.LEFT) -1 else 1)
                         } else {
                             holdSeek(if (a == VrAction.LEFT) -1 else 1, heldMs)
@@ -346,12 +357,9 @@ class PlayerActivity : ComponentActivity() {
 
     /** GL 執行緒：叫出選單。校正頁被收起時回到那一頁，否則開主選單。 */
     private fun showMenu() {
-        if (menu.concealed) menu.reveal(lastHead, CALIB_PANEL_PITCH)
+        if (menu.concealed) menu.reveal(lastHead, CalibrationPages.CALIB_PANEL_PITCH)
         else menu.show(mainPage, lastHead)
     }
-
-    private fun isCalibPage(p: MenuPage?) =
-        p === lensPage || p === scenePage || p === sceneAdvancedPage || p === aimPage
 
     private val patterns = listOf(VrRenderer.Mode.CENTER, VrRenderer.Mode.NONIUS, VrRenderer.Mode.GRID)
 
@@ -403,7 +411,7 @@ class PlayerActivity : ComponentActivity() {
         }
         if (replaceMenu) {
             replaceMenu = false
-            menu.placeInFront(head, if (isCalibPage(menu.page)) CALIB_PANEL_PITCH else null)
+            menu.placeInFront(head, if (calib.isCalibPage(menu.page)) CalibrationPages.CALIB_PANEL_PITCH else null)
         }
         if (menu.onFrame(head)) renderer.uploadUi(menu.bitmap)
         renderer.uiOn = menu.visible
@@ -458,7 +466,7 @@ class PlayerActivity : ComponentActivity() {
 
         p.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                selectedVideoFormat(tracks)?.let(::autoFromFormat)
+                videoType.onTracksChanged(tracks)
                 if (!tracks.containsType(C.TRACK_TYPE_VIDEO) ||
                     tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, /* allowExceedsCapabilities = */ false)
                 ) return
@@ -620,7 +628,7 @@ class PlayerActivity : ComponentActivity() {
         labels = item.labels
         sidecar = SidecarRef.decode(item.sidecar)
         videoTitle = item.title
-        autoFromName()
+        videoType.autoFromName()
         failedVariant = -1; playerFailed = false; playerEnded = false; message = ""
         sceneLoaded = false
         loadScene()
@@ -714,7 +722,7 @@ class PlayerActivity : ComponentActivity() {
         io.execute {
             renderer.scene = scenes.load(sceneKey, sidecar) ?: SceneCalib()
             sceneLoaded = true
-            rememberAutoType()
+            videoType.rememberAutoType()
             runOnUiThread { refreshStatus() }
         }
     }
@@ -736,18 +744,7 @@ class PlayerActivity : ComponentActivity() {
         menu.hide()
         renderer.mode = VrRenderer.Mode.VIDEO
         renderer.guide = false
-        aiming = false
-    }
-
-    /** 校正頁沒按「儲存」就離開：還原修改並提示。 */
-    private fun discardCalibration() {
-        when (menu.page) {
-            lensPage -> lensBeforeEdit?.let { renderer.lens = it }
-            scenePage, sceneAdvancedPage, aimPage -> sceneBeforeEdit?.let { renderer.scene = it }
-            else -> return
-        }
-        message = getString(R.string.player_calib_discarded)
-        runOnUiThread { refreshStatus() }
+        calib.aiming = false
     }
 
     // ---- 開始前：戴好眼鏡再置中、開始播放 ----
@@ -861,8 +858,8 @@ class PlayerActivity : ComponentActivity() {
             title = { getString(R.string.player_settings_title) },
             hint = { getString(R.string.player_settings_hint) },
             rows = listOf(
-                listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { openLens() }),
-                listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { openScene() }),
+                listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { calib.openLens() }),
+                listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { calib.openScene() }),
                 listOf(MenuItem.Button({
                     val l = renderer.scene.layout
                     if (l == VideoLayout.AUTO) getString(R.string.player_video_type_auto, layoutLabel(renderer.autoLayout))
@@ -880,46 +877,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
-
-    // ---- 影片類型自動判斷（規則在 VideoTypeRules）：先用檔名，拿到檔頭後再完整判斷 ----
-
-    /** 完整判斷的結果；換片時清掉，還沒拿到檔頭就不記。 */
-    @Volatile private var detectedLayout: VideoLayout? = null
-
-    /** 主執行緒：開始播放或換片時，先用檔名暫定，檔頭出來前畫面也盡量是對的。 */
-    private fun autoFromName() {
-        detectedLayout = null
-        renderer.autoLayout = VideoTypeRules.fromName(videoTitle) ?: VideoLayout.VR180
-    }
-
-    private fun selectedVideoFormat(tracks: Tracks): Format? =
-        tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
-            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
-
-    /** 主執行緒：影片軌選好後（Media3 已解析檔頭）完整判斷並記住。 */
-    private fun autoFromFormat(f: Format) {
-        val info = MediaInfo(width = f.width, height = f.height, hasProjection = f.projectionData != null)
-        val l = VideoTypeRules.detect(videoTitle, info)
-        renderer.autoLayout = l
-        detectedLayout = l
-        rememberAutoType()
-        refreshStatus()
-    }
-
-    /**
-     * 讓清單的類型紀錄跟這次實際讀到的設定一致：手動設定（可能是升級前或別支手機設的）記成手動；
-     * 自動時清掉舊的手動紀錄，再記下判斷結果。校正還沒讀到時，等讀到再記。
-     */
-    private fun rememberAutoType() {
-        if (!sceneLoaded) return
-        val layout = renderer.scene.layout
-        val detected = detectedLayout
-        val key = sceneKey
-        io.execute {
-            store.saveManualType(key, layout)
-            if (layout == VideoLayout.AUTO && detected != null) store.saveAutoType(key, detected)
-        }
-    }
 
     /** GL 執行緒：影片類型換到下一個並存檔；劇院螢幕放回正前方（重新置中）。 */
     private fun cycleLayout() {
@@ -948,228 +905,16 @@ class PlayerActivity : ComponentActivity() {
     private fun backToMain() {
         renderer.mode = VrRenderer.Mode.VIDEO
         renderer.guide = false
-        aiming = false
+        calib.aiming = false
         menu.open(mainPage)
         menu.placeInFront(lastHead)
     }
 
-    // ---- 這支影片的校正（場景校正）----
-
-    private fun openScene() {
-        if (!sceneLoaded) {
-            message = getString(R.string.player_scene_loading)
-            runOnUiThread { refreshStatus() }
-            return
-        }
-        sceneBeforeEdit = renderer.scene
-        renderer.guide = true
-        menu.open(scenePage)
-        menu.placeInFront(lastHead, CALIB_PANEL_PITCH)
-    }
-
-    private fun sceneStep(
-        label: String, step: Float, get: (SceneCalib) -> Float, set: (SceneCalib, Float) -> SceneCalib,
-    ) = MenuItem.Stepper(
-        label,
-        value = { "%+.2f°".format(get(renderer.scene)) },
-        dec = { renderer.scene = set(renderer.scene, wrap180(get(renderer.scene) - step)) },
-        inc = { renderer.scene = set(renderer.scene, wrap180(get(renderer.scene) + step)) },
-    )
-
-    private val scenePage: MenuPage by lazy {
-        MenuPage(
-            title = { getString(R.string.player_video_calibration) },
-            hint = { getString(R.string.player_scene_hint) },
-            rows = listOf(
-                listOf(MenuItem.Button({ getString(R.string.player_set_forward_aim) }) {
-                    aiming = true
-                    menu.open(aimPage)
-                }),
-                listOf(sceneStep(getString(R.string.player_horizon), 0.2f, { it.rollDeg }) { s, v -> s.copy(rollDeg = v) }),
-                listOf(
-                    MenuItem.Button({ getString(R.string.player_advanced) }) { menu.open(sceneAdvancedPage) },
-                    MenuItem.Button({ getString(if (renderer.guide) R.string.player_guide_on else R.string.player_guide_off) }) {
-                        renderer.guide = !renderer.guide
-                    },
-                ),
-                listOf(
-                    MenuItem.Button({ getString(R.string.player_cancel) }) { discardCalibration(); backToMain() },
-                    MenuItem.Button({ getString(R.string.player_reset_all) }) { renderer.scene = SceneCalib(layout = renderer.scene.layout) },
-                    MenuItem.Button({ getString(R.string.player_save) }) {
-                        saveScene(renderer.scene)
-                        backToMain()
-                    },
-                ),
-            ),
-            onBack = { discardCalibration(); backToMain() },
-        )
-    }
-
-    /** 對準模式：使用者看向想要的正前方，按 A 或點螢幕。 */
-    private val aimPage: MenuPage by lazy {
-        MenuPage(
-            title = { getString(R.string.player_set_forward) },
-            hint = { getString(R.string.player_aim_hint) },
-            rows = listOf(listOf(MenuItem.Button({ getString(R.string.player_cancel) }) { aiming = false; menu.open(scenePage) })),
-            onBack = { aiming = false; menu.open(scenePage) },
-        )
-    }
-
-    /**
-     * 把目前視線看到的影片方向設成正前方（同時決定水平方向與仰俯，地平線不變）。
-     * 內容方向 c = Rs⁻¹·g；要找新的 Rs' = rotY(yaw')·rotX(pitch')·rotZ(roll) 使 Rs'·c = (0,0,-1)。
-     */
-    private fun captureFront() {
-        val s = renderer.scene
-        val rs = M3.mul(M3.rotY(rad(s.yawDeg)), M3.rotX(rad(s.pitchDeg)), M3.rotZ(rad(s.rollDeg)))
-        val g = M3.apply(lastHead, 0f, 0f, -1f)
-        val c = M3.apply(M3.transpose(rs), g[0], g[1], g[2])
-        val c1 = M3.apply(M3.rotZ(rad(s.rollDeg)), c[0], c[1], c[2])
-        val pitch = atan2(-c1[1], -c1[2])
-        val r = sqrt(c1[1] * c1[1] + c1[2] * c1[2])
-        val yaw = atan2(c1[0], r)
-        renderer.scene = s.copy(yawDeg = deg(yaw), pitchDeg = deg(pitch))
-        aiming = false
-        menu.open(scenePage)
-        menu.placeInFront(lastHead, CALIB_PANEL_PITCH)
-    }
-
-    private val sceneAdvancedPage: MenuPage by lazy {
-        MenuPage(
-            title = { getString(R.string.player_scene_advanced_title) },
-            hint = { getString(R.string.player_scene_advanced_hint) },
-            rows = listOf(
-                listOf(sceneStep(getString(R.string.player_yaw), 1f, { it.yawDeg }) { s, v -> s.copy(yawDeg = v) }),
-                listOf(sceneStep(getString(R.string.player_pitch), 0.5f, { it.pitchDeg }) { s, v -> s.copy(pitchDeg = v) }),
-                listOf(sceneStep(getString(R.string.player_eye_vertical), 0.05f, { it.eyeVerticalDeg }) { s, v -> s.copy(eyeVerticalDeg = v) }),
-                listOf(sceneStep(getString(R.string.player_convergence), 0.1f, { it.convergenceDeg }) { s, v -> s.copy(convergenceDeg = v) }),
-                listOf(
-                    MenuItem.Button({ getString(if (renderer.scene.swapEyes) R.string.player_eyes_swapped else R.string.player_eyes_normal) }) {
-                        renderer.scene = renderer.scene.copy(swapEyes = !renderer.scene.swapEyes)
-                    },
-                    MenuItem.Button({ getString(R.string.player_back) }) { menu.open(scenePage) },
-                ),
-            ),
-            onBack = { menu.open(scenePage) },
-        )
-    }
-
-    // ---- 鏡片校正 ----
-
-    private fun openLens() {
-        lensBeforeEdit = renderer.lens
-        renderer.mode = VrRenderer.Mode.CENTER
-        menu.open(lensPage)
-        menu.placeInFront(lastHead, CALIB_PANEL_PITCH)
-    }
-
-    private fun lensStep(
-        label: String, step: Float, fmt: String, min: Float, max: Float,
-        get: (LensProfile) -> Float, set: (LensProfile, Float) -> LensProfile,
-    ) = MenuItem.Stepper(
-        label,
-        value = { fmt.format(get(renderer.lens)) },
-        dec = { renderer.lens = set(renderer.lens, (get(renderer.lens) - step).coerceIn(min, max)) },
-        inc = { renderer.lens = set(renderer.lens, (get(renderer.lens) + step).coerceIn(min, max)) },
-    )
-
-    private val lensPage: MenuPage by lazy {
-        MenuPage(
-            title = { getString(R.string.player_lens_calibration) },
-            hint = {
-                getString(R.string.player_lens_profile, renderer.lens.displayName(this)) + "\n" + getString(
-                    when (renderer.mode) {
-                        VrRenderer.Mode.CENTER -> R.string.player_lens_hint_center
-                        VrRenderer.Mode.NONIUS -> R.string.player_lens_hint_nonius
-                        else -> R.string.player_lens_hint_grid
-                    }
-                )
-            },
-            rows = listOf(
-                listOf(
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.CENTER) + getString(R.string.player_pattern_center) }) {
-                        renderer.mode = VrRenderer.Mode.CENTER
-                    },
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.NONIUS) + getString(R.string.player_pattern_nonius) }) {
-                        renderer.mode = VrRenderer.Mode.NONIUS
-                    },
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.GRID) + getString(R.string.player_pattern_grid) }) {
-                        renderer.mode = VrRenderer.Mode.GRID
-                    },
-                ),
-                listOf(
-                    lensStep(getString(R.string.player_offset_x), 0.5f, "%+.1f mm", -30f, 30f, { it.offsetXMm }) { l, v -> l.copy(offsetXMm = v) },
-                    lensStep(getString(R.string.player_tilt), 0.2f, "%+.1f°", -10f, 10f, { it.tiltDeg }) { l, v -> l.copy(tiltDeg = v) },
-                ),
-                listOf(
-                    MenuItem.Stepper(
-                        getString(R.string.player_vertical_position),
-                        value = {
-                            if (renderer.lens.alignment == VerticalAlignment.CENTER) "%+.1f mm".format(renderer.lens.lensHeightMm)
-                            else "%.1f mm".format(renderer.lens.lensHeightMm)
-                        },
-                        // 「上下位置」的 − / + 一律代表畫面往下 / 往上；以上緣為基準時數值方向相反
-                        dec = { renderer.lens = moveLensVertical(renderer.lens, -0.5f) },
-                        inc = { renderer.lens = moveLensVertical(renderer.lens, +0.5f) },
-                    ),
-                    MenuItem.Button({
-                        getString(
-                            when (renderer.lens.alignment) {
-                                VerticalAlignment.BOTTOM -> R.string.player_reference_bottom
-                                VerticalAlignment.CENTER -> R.string.player_reference_center
-                                VerticalAlignment.TOP -> R.string.player_reference_top
-                            }
-                        )
-                    }) {
-                        // 只換表示方式：數值依螢幕高度換算，畫面不會跳
-                        val all = VerticalAlignment.entries
-                        val next = all[(renderer.lens.alignment.ordinal + 1) % all.size]
-                        renderer.lens = changeLensAlignment(renderer.lens, next, renderer.screenHeightMm)
-                    },
-                ),
-                listOf(lensStep(getString(R.string.player_lens_separation), 0.2f, "%.1f mm", 45f, 80f, { it.interLensMm }) { l, v -> l.copy(interLensMm = v) }),
-                listOf(lensStep(getString(R.string.player_screen_to_lens), 0.2f, "%.1f mm", 20f, 70f, { it.screenToLensMm }) { l, v -> l.copy(screenToLensMm = v) }),
-                listOf(
-                    lensStep("k1", 0.01f, "%.2f", -0.5f, 1.5f, { it.k1 }) { l, v -> l.copy(k1 = v) },
-                    lensStep("k2", 0.01f, "%.2f", -0.5f, 1.5f, { it.k2 }) { l, v -> l.copy(k2 = v) },
-                ),
-                listOf(lensStep(getString(R.string.player_half_fov), 1f, "%.0f°", 30f, 75f, { it.halfFovDeg }) { l, v -> l.copy(halfFovDeg = v) }),
-                listOf(
-                    MenuItem.Button({ getString(R.string.player_cancel) }) { discardCalibration(); backToMain() },
-                    MenuItem.Button({ getString(R.string.player_cardboard_defaults) }) {
-                        // 只換數值，保留目前設定檔的名稱；按「儲存」才會寫入
-                        val cur = renderer.lens
-                        renderer.lens = LensProfile.cardboardDefault().copy(id = cur.id, name = cur.name)
-                    },
-                    MenuItem.Button({ getString(R.string.player_save) }) {
-                        val l = renderer.lens
-                        // 預設檔永遠不會被修改：從預設檔出發的校正結果另存成新的設定檔
-                        val toSave = if (l.isPreset) l.copy(
-                            id = java.util.UUID.randomUUID().toString(),
-                            name = getString(R.string.player_my_viewer_name, l.displayName(this)),
-                        ) else l
-                        renderer.lens = toSave
-                        io.execute { store.upsertActive(toSave) }
-                        message = getString(R.string.player_lens_saved, toSave.displayName(this))
-                        runOnUiThread { refreshStatus() }
-                        backToMain()
-                    },
-                ),
-            ),
-            onBack = { discardCalibration(); backToMain() },
-        )
-    }
-
     // ------------------------------------------------------------------ 工具
-
-    private fun mark(on: Boolean) = if (on) "● " else "○ "
 
     /** 版本標籤的顯示文字：ORIGINAL_LABEL 是內部常數，畫面上換成目前語言的「原檔」。 */
     private fun variantLabel(label: String) =
         if (label == ORIGINAL_LABEL) getString(R.string.player_variant_original) else label
-
-    private fun rad(deg: Float) = Math.toRadians(deg.toDouble()).toFloat()
-    private fun deg(rad: Float) = Math.toDegrees(rad.toDouble()).toFloat()
 
     private fun systemPxPerMm(): Float {
         val dm = resources.displayMetrics
