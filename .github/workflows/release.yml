@@ -127,3 +127,16 @@ jobs:
           args=(--target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md)
           [ "$PRERELEASE" = true ] && args+=(--prerelease)
           gh release create "v$VERSION" "VR180Player-$VERSION.apk" "${args[@]}"
+
+      # Keep only the newest releases on the Releases page. Tags stay: CI computes version numbers from them,
+      # and old code remains reachable by tag.
+      - name: Remove old releases
+        env:
+          KEEP: 3
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            -q "sort_by(.createdAt) | reverse | .[$KEEP:] | .[].tagName" |
+          while read -r tag; do
+            echo "Deleting release $tag (tag kept)"
+            gh release delete "$tag" --yes
+          done

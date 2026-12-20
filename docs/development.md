@@ -103,6 +103,9 @@ Tags created by the workflow do not trigger Build APK, so each commit builds onl
 Because the APK was built before the tag existed, its internal `versionName` is the development name of that commit (for example `0.1.16-dev.4`, shown only in the system's app info).
 `versionCode` still grows with every commit, so the APK installs over the previous release, and later builds count from the new tag.
 
+After creating the Release, the workflow keeps only the 3 newest Releases and deletes older ones with their APKs; their git tags are kept,
+because version numbers are computed from tags and old code stays reachable by tag.
+
 If a release needs different notes, edit the Release on GitHub afterwards. To redo a release, delete the Release and its tag first.
 
 ## Dependency updates (.github/dependabot.yml)
