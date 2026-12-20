@@ -8,6 +8,8 @@ media3 = "1.11.0"
 smbj = "0.15.0"
 junit = "4.13.2"
 orgJson = "20261213"   # only for JVM unit tests: the org.json in android.jar is a stub
+roborazzi = "1.82.0"   # screenshot tests (JVM, Robolectric); images feed the README
+robolectric = "4.18.1" # 4.18 supports API 24-37
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -19,7 +21,13 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
