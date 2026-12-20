@@ -53,7 +53,8 @@ class SmbDiscovery(context: Context, private val onFound: (Found) -> Unit) {
         if (!running) return
         running = false
         queue.clear()
-        runCatching { nsd.stopServiceDiscovery(discovery) }
+        // Throws if discovery never started (for example, start failed); nothing else to clean up then.
+        try { nsd.stopServiceDiscovery(discovery) } catch (e: IllegalArgumentException) { Log.w(TAG, "stop discovery failed", e) }
         lock?.release()
     }
 

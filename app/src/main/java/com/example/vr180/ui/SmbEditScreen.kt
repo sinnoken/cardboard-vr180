@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.vr180.R
 import com.example.vr180.data.ProfileStore
@@ -51,7 +52,7 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
     var host by remember { mutableStateOf(existing?.conn?.host.orEmpty()) }
     var share by remember { mutableStateOf(existing?.conn?.share.orEmpty()) }
     var user by remember { mutableStateOf(existing?.conn?.user.orEmpty()) }
-    var pass by remember { mutableStateOf(existing?.conn?.password.orEmpty()) }
+    val pass = rememberTextFieldState(existing?.conn?.password.orEmpty())
 
     var searching by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
@@ -83,7 +84,7 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
             id = existing?.id ?: UUID.randomUUID().toString(),
             name = name.trim(),
             // There is no domain input field: keep the value written to the file manually.
-            conn = SmbConnection(host.trim(), share.trim(), user, pass, existing?.conn?.domain.orEmpty()),
+            conn = SmbConnection(host.trim(), share.trim(), user, pass.text.toString(), existing?.conn?.domain.orEmpty()),
             bookmarks = list.firstOrNull { it.id == profileId }?.bookmarks.orEmpty(),
         )
         store.saveSmbProfiles(if (existing == null) list + p else list.map { if (it.id == p.id) p else it })
@@ -120,10 +121,8 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
             label = { Text(stringResource(R.string.ui_home_share)) }, singleLine = true)
         OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.ui_home_user)) }, singleLine = true)
-        OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.ui_home_password)) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        OutlinedSecureTextField(pass, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.ui_home_password)) })
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.ui_smb_name)) }, singleLine = true)
 

@@ -12,10 +12,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,9 +44,12 @@ fun ScreenCalibScreen(store: ProfileStore) {
     val dm = LocalContext.current.resources.displayMetrics
     val systemPxPerMm = (dm.xdpi + dm.ydpi) / 2f / 25.4f
     val device = remember { store.loadDevice() }
-    var scale by remember {
-        mutableFloatStateOf(if (device.pxPerMm > 0f) device.pxPerMm / systemPxPerMm else 1f)
-    }
+    // The slider state is the single source of truth: the slider and the +/- buttons both write it.
+    val scaleState = rememberSliderState(
+        value = if (device.pxPerMm > 0f) device.pxPerMm / systemPxPerMm else 1f,
+        trackRange = 0.85f..1.15f,
+    )
+    val scale = scaleState.value
     var saved by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val pxPerMm = systemPxPerMm * scale
@@ -66,10 +69,10 @@ fun ScreenCalibScreen(store: ProfileStore) {
         }
         Text(stringResource(R.string.ui_calib_value, pxPerMm, systemPxPerMm),
             style = MaterialTheme.typography.bodySmall)
-        Slider(value = scale, onValueChange = { scale = it; saved = false }, valueRange = 0.85f..1.15f)
+        Slider(state = scaleState, onValueChange = { scaleState.value = it; saved = false })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { scale -= 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_smaller)) }
-            OutlinedButton(onClick = { scale += 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_larger)) }
+            OutlinedButton(onClick = { scaleState.value -= 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_smaller)) }
+            OutlinedButton(onClick = { scaleState.value += 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_larger)) }
             Button(onClick = {
                 store.saveDevice(store.loadDevice().copy(pxPerMm = pxPerMm))
                 saved = true

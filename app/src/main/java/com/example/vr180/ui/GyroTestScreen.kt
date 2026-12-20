@@ -8,6 +8,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +39,7 @@ fun GyroTestScreen(store: ProfileStore) {
     var result by remember { mutableStateOf<String?>(null) }
     var device by remember { mutableStateOf(store.loadDevice()) }
     var prediction by remember { mutableFloatStateOf(device.predictionMs) }
+    val predictionState = rememberSliderState(value = device.predictionMs, trackRange = 0f..60f)
 
     DisposableEffect(Unit) { onDispose { meter.stop() } }
 
@@ -76,7 +78,8 @@ fun GyroTestScreen(store: ProfileStore) {
         Text(stringResource(R.string.ui_gyro_prediction_desc))
         Text("%.0f ms".format(prediction))
         Slider(
-            value = prediction, onValueChange = { prediction = it }, valueRange = 0f..60f,
+            state = predictionState,
+            onValueChange = { predictionState.value = it; prediction = it },
             onValueChangeFinished = {
                 device = store.loadDevice().copy(predictionMs = prediction)
                 store.saveDevice(device)

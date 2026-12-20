@@ -1,6 +1,7 @@
 package com.example.vr180.smb
 
 import android.net.Uri
+import android.util.Log
 import com.example.vr180.model.SmbConnection
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
@@ -16,6 +17,8 @@ import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File as SmbFile
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
+
+private const val TAG = "SmbRepository"
 
 data class SmbEntry(val name: String, val isDir: Boolean, val size: Long, val modifiedMs: Long)
 
@@ -126,9 +129,10 @@ object SmbRepository {
     private fun toSmbPath(p: String) = p.trim('/').replace('/', '\\')
 
     @Synchronized fun closeAll() {
-        runCatching { shares.values.forEach { it.close() } }
-        runCatching { session?.close() }
-        runCatching { connection?.close() }
+        // Closing a dead connection may throw; keep going so the next share() reconnects, but log it.
+        try { shares.values.forEach { it.close() } } catch (e: Exception) { Log.w(TAG, "closing shares failed", e) }
+        try { session?.close() } catch (e: Exception) { Log.w(TAG, "closing session failed", e) }
+        try { connection?.close() } catch (e: Exception) { Log.w(TAG, "closing connection failed", e) }
         shares.clear(); session = null; connection = null
     }
 }

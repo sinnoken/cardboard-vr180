@@ -256,8 +256,9 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
             }
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 if (stack.size > 1) item {
-                    ListItem(headlineContent = { Text(stringResource(R.string.ui_browser_up_row)) },
-                        modifier = Modifier.fillMaxWidth().clickable { stack = stack.dropLast(1) })
+                    ListItem(modifier = Modifier.fillMaxWidth().clickable { stack = stack.dropLast(1) }) {
+                        Text(stringResource(R.string.ui_browser_up_row))
+                    }
                     HorizontalDivider()
                 }
                 if (listing.skippedDirs > 0) item {
@@ -273,17 +274,10 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                 items(listing.rows) { row ->
                     when (row) {
                         is ListRow.Dir -> ListItem(
-                            headlineContent = { Text("📁 ${row.entry.name}") },
                             modifier = Modifier.clickable { stack = stack + (row.entry.name to row.entry.id) },
-                        )
+                        ) { Text("📁 ${row.entry.name}") }
                         is ListRow.Video -> Box {
                             ListItem(
-                                headlineContent = {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        typeOf(row)?.let { TypeBadge(it) }
-                                        Text(row.base)
-                                    }
-                                },
                                 supportingContent = {
                                     // ORIGINAL_LABEL is an internal sort key; it is replaced with a localized string when displayed.
                                     val original = stringResource(R.string.ui_variant_original)
@@ -311,7 +305,12 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                                         putExtra(PlayerActivity.EXTRA_PLAYLIST_INDEX, videos.indexOf(row))
                                     })
                                 },
-                            )
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    typeOf(row)?.let { TypeBadge(it) }
+                                    Text(row.base)
+                                }
+                            }
                             DropdownMenu(expanded = layoutMenuFor == row, onDismissRequest = { layoutMenuFor = null }) {
                                 Text(stringResource(R.string.ui_layout_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.labelLarge)

@@ -2,6 +2,7 @@ package com.example.vr180.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -43,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+private const val TAG = "HomeScreen"
 
 private data class NasTarget(val profile: SmbProfile, val path: String = "") {
     val key get() = profile.id to path
@@ -98,10 +101,17 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
         if (uri != null) {
             val cr = context.contentResolver
             // Request read-write access when possible (needed to write scene calibration files); read-only locations get read access only.
-            runCatching {
+            try {
                 cr.takePersistableUriPermission(uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            }.recoverCatching { cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            } catch (e: SecurityException) {
+                try {
+                    cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (e2: SecurityException) {
+                    // Browsing still works for this session; the folder just will not survive a restart.
+                    Log.w(TAG, "no persistable permission for $uri", e2)
+                }
+            }
             val f = ProfileStore.LocalFolder(uri.toString(), LocalFileSource.displayName(context, uri))
             store.saveFolders(folders.filter { it.uri != f.uri } + f)
             folders = store.loadFolders()
@@ -148,9 +158,12 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
                 enabled = busyId == null,
                 onClick = { openSource(LocalFileSource(context, Uri.parse(f.uri), f.name)) },
                 menu = listOf(stringResource(R.string.ui_remove) to {
-                    runCatching {
+                    try {
                         context.contentResolver.releasePersistableUriPermission(Uri.parse(f.uri),
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    } catch (e: SecurityException) {
+                        // Already revoked (or granted read-only); removing it from the list is still right.
+                        Log.w(TAG, "release permission failed for ${f.uri}", e)
                     }
                     store.saveFolders(folders.filter { it.uri != f.uri })
                     folders = store.loadFolders()
