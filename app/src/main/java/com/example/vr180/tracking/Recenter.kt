@@ -3,18 +3,18 @@ package com.example.vr180.tracking
 import com.example.vr180.render.M3
 
 /**
- * 重新置中後的頭部方向（世界 ← 螢幕）。
+ * Head direction after recentering (world ← screen).
  *
- * - 只轉水平（full = false）：只抵銷置中當下的水平方向 yaw0，仰俯與傾斜仍由重力鎖定，地平線跟真實世界對齊。
- * - 全方向（full = true）：以置中當下的完整方向 ref 為基準，躺著、側躺按一下置中，影片就端正地出現在眼前；
- *   代價是地平線不再跟重力對齊，換姿勢要再置中。
+ * - Horizontal only (full = false): cancels only the horizontal yaw0 at recenter time; pitch and roll stay locked to gravity, so the horizon stays aligned with the real world.
+ * - Full (full = true): uses the full orientation ref at recenter time as the base; lying down or on your side and pressing recenter makes the video appear upright in front of you;
+ *   the cost is that the horizon is no longer aligned with gravity, so recenter again after changing posture.
  *
- * 兩種都先套用水平漂移補償 drift（繞世界垂直軸）。
+ * Both first apply the horizontal drift compensation drift (rotation about the world vertical axis).
  *
- * @param g 目前的頭部方向（GL 世界 ← 螢幕）
- * @param ref 置中當下的 g（只有全方向使用）
- * @param yaw0 置中當下的水平方向（只轉水平使用）
- * @param drift 置中後累積的漂移補償角（弧度）
+ * @param g current head direction (GL world ← screen)
+ * @param ref g at recenter time (used only by full)
+ * @param yaw0 horizontal direction at recenter time (used only by horizontal-only)
+ * @param drift compensation angle accumulated after recentering (radians)
  */
 fun recenteredHead(g: FloatArray, ref: FloatArray, yaw0: Float, drift: Float, full: Boolean): FloatArray =
     if (full) M3.mul(M3.transpose(ref), M3.mul(M3.rotY(drift), g))

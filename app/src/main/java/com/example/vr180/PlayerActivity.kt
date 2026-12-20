@@ -68,19 +68,19 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * VR 播放畫面。執行緒分工：
- *   主執行緒：ExoPlayer、輸入事件、Activity 生命週期
- *   GL 執行緒：渲染、VR 選單（所有選單狀態只在這裡改）
- *   io：SMB 讀寫與設定檔存取
+ * VR player. Thread roles:
+ *   Main thread: ExoPlayer, input events, Activity lifecycle
+ *   GL thread: rendering, VR menu (all menu state is changed only here)
+ *   io: SMB reads/writes and settings file access
  */
 class PlayerActivity : ComponentActivity() {
 
     companion object {
-        const val EXTRA_URIS = "uris"           // 由高到低排序的版本
+        const val EXTRA_URIS = "uris"           // versions, sorted from high to low
         const val EXTRA_LABELS = "labels"
-        const val EXTRA_SIDECAR = "sidecar"     // 場景校正檔位置（SidecarRef.encode()）
+        const val EXTRA_SIDECAR = "sidecar"     // scene calibration file location (SidecarRef.encode())
         const val EXTRA_TITLE = "title"
-        const val EXTRA_PLAYLIST_INDEX = "playlistIndex"    // 在 Playlist.items 裡的位置，-1 = 沒有清單
+        const val EXTRA_PLAYLIST_INDEX = "playlistIndex"    // position in Playlist.items, -1 = no playlist
         private const val SEEK_HOLD_INTERVAL_MS = 300L
     }
 
@@ -103,24 +103,24 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var sidecar: SidecarRef? = null
     private lateinit var sidecarIo: SidecarIo
     private lateinit var scenes: SceneRepository
-    private lateinit var videoType: VideoTypeDetector   // onCreate 建好 renderer 後才建立
-    @Volatile private var videoTitle = ""     // 主執行緒寫（切換影片），GL 執行緒畫標題時讀
+    private lateinit var videoType: VideoTypeDetector   // set after onCreate builds the renderer
+    @Volatile private var videoTitle = ""     // written on the main thread (when switching videos), read on the GL thread when drawing the title
     private var variantIndex = 0
     private var failedVariant = -1
 
-    // 狀態文字（主執行緒寫入，GL 執行緒讀取）
+    // Status text (written on the main thread, read on the GL thread)
     @Volatile private var playing = false
     @Volatile private var decoderName = "—"
     @Volatile private var videoSize = "—"
     @Volatile private var controllerName = ""
     @Volatile private var message = ""
-    @Volatile private var playerFailed = false      // 播放錯誤：主選單的播放鍵變成「重試」
-    @Volatile private var playerEnded = false       // 播完：播放鍵變成「重播」
+    @Volatile private var playerFailed = false      // playback error: the menu's play button becomes "Retry"
+    @Volatile private var playerEnded = false       // finished: the play button becomes "Replay"
     @Volatile private var buffering = false
     @Volatile private var posMs = 0L
     @Volatile private var durMs = 0L
     @Volatile private var sceneLoaded = false
-    @Volatile private var started = false           // 戴好眼鏡按下開始之前不播放、不置中
+    @Volatile private var started = false           // before the user presses start with the glasses on, do not play and do not recenter
 
     private val ui = Handler(Looper.getMainLooper())
     private var deviceListener: InputManager.InputDeviceListener? = null
@@ -131,7 +131,7 @@ class PlayerActivity : ComponentActivity() {
                 val dur = p.duration.coerceAtLeast(0L)
                 if (pos / 1000 != posMs / 1000 || dur != durMs) {
                     posMs = pos; durMs = dur
-                    // 時間只顯示在主控制列的進度列：其他頁每秒整張重畫上傳是浪費（校正時可能掉幀）
+                    // Time is shown only on the main control bar's progress bar; re-uploading the whole page every second on other pages is wasteful (it can drop frames during calibration)
                     if (::glView.isInitialized) glView.queueEvent { if (menu.page === mainPage) menu.invalidate() }
                 }
             }
@@ -139,7 +139,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    // 以下只在 GL 執行緒存取
+    // Below: accessed on the GL thread only
     private var lastHead = M3.identity()
     private var replaceMenu = false
 
@@ -157,7 +157,7 @@ class PlayerActivity : ComponentActivity() {
         override fun backToMain() = this@PlayerActivity.backToMain()
     })
 
-    // ------------------------------------------------------------------ 生命週期
+    // ------------------------------------------------------------------ Lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,7 +169,7 @@ class PlayerActivity : ComponentActivity() {
         scenes = SceneRepository(store, sidecarIo)
         videoTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         if (uris.isEmpty()) { finish(); return }
-        // 程序被回收後 Playlist 是空的，或已換成別的清單：對不上就當作沒有清單
+        // After process death the Playlist is empty or was replaced by another list: if it does not match, treat it as no playlist
         playlistIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1)
             .takeIf { Playlist.items.getOrNull(it)?.uris == uris } ?: -1
 
@@ -180,7 +180,7 @@ class PlayerActivity : ComponentActivity() {
             fullRecenter = device.fullRecenter
         }
         renderer = VrRenderer(tracker) { s ->
-            // GL 執行緒：GL context 重建後選單貼圖被換成 1×1 透明，要重畫一次，否則開著的選單會看不見
+            // GL thread: after the GL context is rebuilt the menu texture is replaced with a 1x1 transparent one, so redraw once; otherwise an open menu stays invisible
             menu.invalidate()
             runOnUiThread { videoSurface = s; player?.setVideoSurface(s) }
         }.apply {
@@ -206,7 +206,7 @@ class PlayerActivity : ComponentActivity() {
         setContentView(glView)
         goImmersive()
 
-        // Cardboard 按鈕 = 觸碰螢幕：輕點 = 選取，長按 = 重新置中
+        // Cardboard button = screen touch: a short tap selects, a long press recenters
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapUp(e: MotionEvent): Boolean { dispatch(VrAction.SELECT, fromTap = true); return true }
@@ -224,9 +224,9 @@ class PlayerActivity : ComponentActivity() {
         if (!tracker.available) {
             message = getString(R.string.player_no_head_tracking)
         }
-        // 程序被系統回收後直接回到播放器時，SmbRepository 是空的；不設定就會被當成「連不到 NAS」
-        // 有好幾組連線時，用影片網址的主機與分享資料夾找出對應的那一組；瀏覽畫面已經連上的就沿用。
-        // 找不到（這段期間連線被修改或刪除）就提示回清單重開，不要顯示成連不到 NAS
+        // After the system reclaims the process and returns directly to the player, SmbRepository is empty; without setting it, this would be treated as "can't reach the NAS"
+        // With several connections, find the matching one by the video URL's host and share folder; reuse the one the browse screen already connected.
+        // If not found (the connection was changed or deleted in the meantime), prompt to return to the list and reopen, rather than showing "can't reach the NAS"
         uris.firstOrNull { it.startsWith("smb:") }?.let { Uri.parse(it) }
             ?.takeUnless { SmbRepository.isConfiguredFor(it.host, it.pathSegments.firstOrNull()) }
             ?.let { u ->
@@ -271,7 +271,7 @@ class PlayerActivity : ComponentActivity() {
         io.shutdown()
     }
 
-    // ------------------------------------------------------------------ 輸入
+    // ------------------------------------------------------------------ Input
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
         input.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
@@ -295,10 +295,10 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** GL 執行緒。 */
+    /** GL thread. */
     private fun handleOnGl(a: VrAction, fromTap: Boolean, heldMs: Long) {
         when (a) {
-            // 鏡片校正時倒退／快轉鍵用來切換測試圖樣（面板收起時也可以），其他時候跳 10 秒
+            // During lens calibration the rewind/fast-forward keys switch the test pattern (also when the panel is hidden); otherwise they skip 10 seconds
             VrAction.SEEK_BACK, VrAction.SEEK_FWD -> {
                 val d = if (a == VrAction.SEEK_FWD) 1 else -1
                 if (menu.page === calib.lensPage) cyclePattern(d) else runOnUiThread { seekBy(d * 10_000L) }
@@ -309,7 +309,7 @@ class PlayerActivity : ComponentActivity() {
                 else -> runOnUiThread { playButton() }
             }
             VrAction.RECENTER -> { tracker.recenter(); replaceMenu = menu.visible }
-            // 校正頁按選單鍵只收起面板、保留修改，再按一次回到同一頁；放棄修改只有 B 與「取消」
+            // On the calibration page, the menu key only hides the panel and keeps the changes; pressing it again returns to the same page. Discarding changes is only done with B or "Cancel"
             VrAction.MENU -> when {
                 menu.concealed -> showMenu()
                 menu.visible && calib.isCalibPage(menu.page) -> {
@@ -327,30 +327,30 @@ class PlayerActivity : ComponentActivity() {
                 } else if (!menu.visible) {
                     when (a) {
                         VrAction.SELECT, VrAction.BACK -> showMenu()
-                        // 鏡片校正面板收起時畫面是測試圖樣，左右改成切換圖樣（單手配置沒有倒退／快轉鍵）
+                        // Lens calibration panel hidden: the screen shows the test pattern, so left/right switch the pattern (one-handed setup has no rewind/fast-forward keys)
                         VrAction.LEFT, VrAction.RIGHT -> if (menu.concealed && menu.page === calib.lensPage) {
                             if (heldMs == 0L) cyclePattern(if (a == VrAction.LEFT) -1 else 1)
                         } else {
                             holdSeek(if (a == VrAction.LEFT) -1 else 1, heldMs)
                         }
-                        // 上下：上一支／下一支。按住不連續切換；校正面板收起時不切，免得修改跟著影片一起丟掉
+                        // Up/down: previous/next video. Holding does not repeat; while the calibration panel is hidden it does not switch, so edits are not lost with the video
                         VrAction.UP, VrAction.DOWN -> if (heldMs == 0L && !menu.concealed) {
                             runOnUiThread { switchVideo(if (a == VrAction.UP) -1 else 1) }
                         }
                         else -> {}
                     }
                 } else if (fromTap && !menu.isGazingAtItem()) {
-                    // 看向別處按 Cardboard 按鈕：主選單時關閉選單；校正頁則忽略，避免誤觸「歸零」等按鈕
+                    // Looking away and pressing the Cardboard button closes the menu on the main menu; ignored on calibration pages to avoid accidentally hitting "Reset" and similar buttons
                     if (menu.page === mainPage) closeMenu()
                 } else {
                     val nav = a.toNav() ?: return
                     val horizontal = a == VrAction.LEFT || a == VrAction.RIGHT
-                    // 進度列的左右跟選單關著時走同一個函式，按住的節奏與距離完全一樣
+                    // The progress bar's left/right uses the same function as when the menu is closed, so hold speed and step size are identical
                     if (horizontal && menu.focusedIsSeek()) {
                         holdSeek(if (a == VrAction.LEFT) -1 else 1, heldMs)
                         return
                     }
-                    // 數值項目按住左右會加速：越按越多格，校正時不用一格一格慢慢調
+                    // Holding left/right on a value item accelerates: the longer you hold, the bigger the step; during calibration you do not have to adjust one step at a time
                     val times = if ((a == VrAction.LEFT || a == VrAction.RIGHT) && menu.focusedIsStepper())
                         stepsFor(heldMs) else 1
                     repeat(times) { menu.handle(nav) }
@@ -359,7 +359,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** GL 執行緒：叫出選單。校正頁被收起時回到那一頁，否則開主選單。 */
+    /** GL thread: open the menu. If a calibration page was hidden, return to that page; otherwise open the main menu. */
     private fun showMenu() {
         if (menu.concealed) menu.reveal(lastHead, CalibrationPages.CALIB_PANEL_PITCH)
         else menu.show(mainPage, lastHead)
@@ -367,7 +367,7 @@ class PlayerActivity : ComponentActivity() {
 
     private val patterns = listOf(VrRenderer.Mode.CENTER, VrRenderer.Mode.NONIUS, VrRenderer.Mode.GRID)
 
-    /** GL 執行緒：鏡片校正的測試圖樣往前／往後切換一個。 */
+    /** GL thread: switch the lens calibration test pattern forward or back by one. */
     private fun cyclePattern(d: Int) {
         val i = patterns.indexOf(renderer.mode).coerceAtLeast(0)
         renderer.mode = patterns[(i + d + patterns.size) % patterns.size]
@@ -376,7 +376,7 @@ class PlayerActivity : ComponentActivity() {
 
     private var lastHeldSeekMs = 0L
 
-    /** 剛按下一定跳；按住時至少間隔 SEEK_HOLD_INTERVAL_MS 才再跳一次。 */
+    /** Pressing starts a jump immediately; while held, jump at most once per SEEK_HOLD_INTERVAL_MS. */
     private fun seekAllowed(heldMs: Long): Boolean {
         if (heldMs == 0L) { lastHeldSeekMs = 0L; return true }
         if (heldMs - lastHeldSeekMs < SEEK_HOLD_INTERVAL_MS) return false
@@ -385,8 +385,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /**
-     * GL 執行緒：倒退／快轉鍵或左右鍵按下與按住。按住時最多每 SEEK_HOLD_INTERVAL_MS 跳一次，
-     * 距離依按住時間（seekStepMs）；按住期間從上一次的目標往下算（見 seekBy）。
+     * GL thread: rewind/fast-forward or left/right pressed and held. While held, jumps at most once per SEEK_HOLD_INTERVAL_MS,
+     * step size grows with hold time (seekStepMs); during a hold it is computed from the last target (see seekBy).
      */
     private fun holdSeek(dir: Int, heldMs: Long) {
         if (!seekAllowed(heldMs)) return
@@ -405,11 +405,11 @@ class PlayerActivity : ComponentActivity() {
         else -> null
     }
 
-    /** GL 執行緒：每幀由渲染器呼叫。 */
+    /** GL thread: called every frame by the renderer. */
     private fun onGlFrame(head: FloatArray) {
         lastHead = head
         if (!started) {
-            // 還沒開始：提示面板跟著視線，戴上眼鏡時一定看得到
+            // Not started yet: the hint panel follows the gaze so it is always visible when the glasses are on
             if (menu.page !== startPage) menu.show(startPage, head)
             menu.placeInFront(head)
         }
@@ -446,16 +446,16 @@ class PlayerActivity : ComponentActivity() {
         refresh()
     }
 
-    // ------------------------------------------------------------------ 播放
+    // ------------------------------------------------------------------ Playback
 
     private fun createPlayer() {
         val renderers = DefaultRenderersFactory(this)
             .setMediaCodecSelector(HardwareOnly.codecSelector)
-            // 初始化失敗時改試優先順序較低的解碼器。清單來自上面的選擇器，只有硬體解碼器，不會繞到軟體解碼
+            // If initialization fails, try the lower-priority decoder. The list comes from the selector above and contains only hardware decoders, so it does not fall back to software
             .setEnableDecoderFallback(true)
         trackSelector = DefaultTrackSelector(this)
         val loadControl = DefaultLoadControl.Builder()
-            // 開始／跳轉後緩衝 1 秒就播（Media3 預設值）；中途卡住後要緩衝 5 秒，避免一直斷斷續續
+            // After start/seek, buffer 1 second before playing (Media3 default); after a mid-playback stall, buffer 5 seconds to avoid repeated stutter
             .setBufferDurationsMs(15_000, 40_000, 1_000, 5_000)
             .build()
 
@@ -464,8 +464,8 @@ class PlayerActivity : ComponentActivity() {
             .setLoadControl(loadControl)
             .setMediaSourceFactory(ProgressiveMediaSource.Factory(RoutingDataSource.Factory(this)))
             .build()
-        // 8K HEVC 的關鍵幀間隔常有好幾秒：精確跳轉要從前一個關鍵幀解到目標，按住連續跳時幾乎看不到畫面。
-        // 跳到最近的關鍵幀快很多，誤差一兩秒對看片沒有影響
+        // The keyframe interval of 8K HEVC is often several seconds: an exact seek must decode from the previous keyframe to the target, so while holding a continuous skip almost no picture is shown.
+        // A seek to the nearest keyframe is much faster; an error of a second or two does not matter for watching
         p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
 
         p.addListener(object : Player.Listener {
@@ -509,7 +509,7 @@ class PlayerActivity : ComponentActivity() {
                 if (state == Player.STATE_READY) playerFailed = false
                 refreshStatus()
                 if (playerEnded) {
-                    saveCurrentPosition()   // 播完：紀錄會被刪掉，下次從頭
+                    saveCurrentPosition()   // finished: the saved position is cleared, so next time it starts from the beginning
                     glView.queueEvent { if (!menu.visible) showMenu() }
                 }
             }
@@ -543,12 +543,12 @@ class PlayerActivity : ComponentActivity() {
         player = p
     }
 
-    /** keepFrame：切換影片或降版時保留上一個畫面直到新的第一幀，不先變黑（避免閃一下）。 */
+    /** keepFrame: when switching videos or downgrading the version, keep the previous frame until the new first frame arrives, instead of going black first (avoids a flicker). */
     private fun playVariant(i: Int, keepFrame: Boolean = false) {
         val p = player ?: return
         variantIndex = i
-        // 解碼器宣告的上限常比實際能力保守（例如宣告 8K30，實際解得了 8K60）。
-        // 還有較低版本時照宣告降版；已是最後一個版本就照樣嘗試，真的解不了會走 onPlayerError。
+        // Decoders often report a limit more conservative than their real capability (e.g. report 8K30 but can actually decode 8K60).
+        // If a lower version exists, downgrade as declared; if this is already the last version, still try, and if it truly cannot decode, onPlayerError handles it.
         trackSelector.setParameters(
             trackSelector.buildUponParameters().setExceedRendererCapabilitiesIfNecessary(isLastVariant()).build()
         )
@@ -564,14 +564,14 @@ class PlayerActivity : ComponentActivity() {
 
     private fun isLastVariant() = variantIndex == uris.lastIndex
 
-    /** 目前版本無法硬解時，自動改播下一個較低解析度的版本。 */
+    /** If the current version cannot be hardware decoded, automatically play the next lower-resolution version. */
     private fun fallback(reason: String) {
         if (failedVariant == variantIndex) return
         failedVariant = variantIndex
         if (variantIndex + 1 < uris.size) {
             val label = labels.getOrNull(variantIndex)?.let { variantLabel(it) } ?: getString(R.string.player_this_variant)
             message = getString(R.string.player_fallback_variant, label, reason)
-            // 播到一半才失敗（過熱、暫時性錯誤）時從原位置接著播，不回到片頭
+            // If it fails midway (overheating, transient error), resume from the same position rather than the start
             val pos = player?.currentPosition ?: 0L
             playVariant(variantIndex + 1, keepFrame = true)
             if (pos > 0) player?.seekTo(pos)
@@ -584,7 +584,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** 主選單的播放鍵：依狀態是播放／暫停、重試或重播。 */
+    /** Main menu play button: play/pause, retry, or replay depending on state. */
     private fun playButton() {
         val p = player ?: return
         when {
@@ -612,7 +612,7 @@ class PlayerActivity : ComponentActivity() {
         return getString(R.string.player_error_retry_hint, reason)
     }
 
-    /** 主執行緒：切到清單裡的上一支（-1）或下一支（+1）。 */
+    /** Main thread: switch to the previous (-1) or next (+1) video in the playlist. */
     private fun switchVideo(d: Int) {
         val items = Playlist.items
         val i = playlistIndex + d
@@ -640,7 +640,7 @@ class PlayerActivity : ComponentActivity() {
         resumeSavedPosition()
     }
 
-    /** 主執行緒：記住目前這支影片看到哪裡（還沒開始播或出錯時不記，免得蓋掉原本的紀錄）。 */
+    /** Main thread: remember where this video was watched up to (not saved if playback has not started or failed, so the existing record is not overwritten). */
     private fun saveCurrentPosition() {
         val p = player ?: return
         if (!started || playerFailed) return
@@ -650,7 +650,7 @@ class PlayerActivity : ComponentActivity() {
         io.execute { store.savePosition(key, pos, dur) }
     }
 
-    /** 主執行緒：剛開始播一支影片時，有紀錄就接著上次的位置。 */
+    /** Main thread: when a video starts playing, resume from the saved position if one exists. */
     private fun resumeSavedPosition() {
         val pos = store.loadPosition(sceneKey) ?: return
         player?.seekTo(pos)
@@ -660,7 +660,7 @@ class PlayerActivity : ComponentActivity() {
         refreshStatus()
     }
 
-    /** 主執行緒：調整媒體音量。VR 裡看不到系統音量面板，所以不顯示，改寫在選單狀態列。 */
+    /** Main thread: adjust media volume. The system volume panel is not visible in VR, so it is not shown; the change is written to the menu status line. */
     private fun adjustVolume(direction: Int) {
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
@@ -677,12 +677,12 @@ class PlayerActivity : ComponentActivity() {
         if (p.isPlaying) p.pause() else p.play()
     }
 
-    /** 主執行緒：上一次跳轉的目標位置，按住連續跳時用。 */
+    /** Main thread: the target position of the last seek, used while holding to skip continuously. */
     private var seekTarget = -1L
 
     /**
-     * 主執行緒：相對跳轉。播放器設成跳到最近的關鍵幀（CLOSEST_SYNC），位置可能前後差一兩秒；
-     * continuing（按住連續跳）時從上一次的目標往下算，不會因為對齊關鍵幀而卡在同一個位置。
+     * Main thread: relative seek. The player seeks to the nearest keyframe (CLOSEST_SYNC), so the position may be off by a second or two;
+     * when continuing (holding to skip), it is computed from the last target, so it does not get stuck at the same position due to keyframe alignment.
      */
     private fun seekBy(ms: Long, continuing: Boolean = false) {
         val p = player ?: return
@@ -691,17 +691,17 @@ class PlayerActivity : ComponentActivity() {
         if (p.duration > 0) target = target.coerceAtMost(p.duration)
         seekTarget = target
         p.seekTo(target)
-        // 進度列與時間馬上顯示新位置，不等每 500 ms 一次的 clock
+        // The progress bar and time update to the new position immediately, without waiting for the clock that ticks every 500 ms
         posMs = target
         refreshStatus()
     }
 
     private fun refreshStatus() {
         val label = variantLabel(labels.getOrElse(variantIndex) { "" })
-        // 最重要的放前面：控制列的狀態最多 2 行，超過的會被截掉
+        // Most important first: the control bar status shows at most 2 lines, and the rest is cut off
         menu.status = buildString {
             if (message.isNotBlank()) append(message).append('\n')
-            // 時間顯示在控制列的進度列上，這裡不重複
+            // Time is shown on the control bar's progress bar, so it is not repeated here
             val parts = ArrayList<String>()
             if (buffering) parts += getString(R.string.player_status_loading)
             if (label.isNotBlank()) parts += getString(R.string.player_status_variant, label, variantIndex + 1, uris.size)
@@ -718,11 +718,11 @@ class PlayerActivity : ComponentActivity() {
         if (::glView.isInitialized) glView.queueEvent { menu.invalidate() }
     }
 
-    // ------------------------------------------------------------------ 場景校正存取
+    // ------------------------------------------------------------------ Scene calibration access
 
     private val sceneKey get() = sidecar?.key ?: uris.first()
 
-    /** 主執行緒。位置在排入時取：NAS 慢、讀完前已經換片時，舊影片的校正不套用到新影片。 */
+    /** Main thread. The position is taken when queued: if the NAS is slow and the video changes before reading finishes, the old video's calibration is not applied to the new one. */
     private fun loadScene() {
         val key = sceneKey
         val sc = sidecar
@@ -736,7 +736,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** 位置在排入時取：存檔前已經換片，也是存到原本那支影片。 */
+    /** The position is taken when queued: if the video changes before saving, it is saved to the original video. */
     private fun saveScene(s: SceneCalib) {
         val key = sceneKey
         val sc = sidecar
@@ -750,7 +750,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    // ------------------------------------------------------------------ 選單頁面（GL 執行緒）
+    // ------------------------------------------------------------------ Menu pages (GL thread)
 
     private fun closeMenu() {
         menu.hide()
@@ -759,7 +759,7 @@ class PlayerActivity : ComponentActivity() {
         calib.aiming = false
     }
 
-    // ---- 開始前：戴好眼鏡再置中、開始播放 ----
+    // ---- Before start: put the glasses on, recenter, then start playback ----
 
     private val startPage: MenuPage by lazy {
         MenuPage(
@@ -771,7 +771,7 @@ class PlayerActivity : ComponentActivity() {
         )
     }
 
-    /** GL 執行緒。 */
+    /** GL thread. */
     private fun startPlayback() {
         if (started) return
         started = true
@@ -780,7 +780,7 @@ class PlayerActivity : ComponentActivity() {
         runOnUiThread { player?.playWhenReady = true }
     }
 
-    // ---- 主選單：像一般播放器的底部控制列，只放每次看片都會用到的 ----
+    // ---- Main menu: like a normal player's bottom control bar, with only what is used every time you watch ----
 
     private fun hasNeighbor(d: Int) = playlistIndex >= 0 && (playlistIndex + d) in Playlist.items.indices
 
@@ -860,7 +860,7 @@ class PlayerActivity : ComponentActivity() {
             onBack = { closeMenu() },
             showStatus = true,
             style = PageStyle.BAR,
-            // 進度列是第 0 格，播放鍵是圖示列的第 3 個：打開選單就按確認仍然是播放／暫停
+            // The progress bar is cell 0 and the play button is the 3rd item in the icon row: pressing OK right after opening the menu still play/pauses
             initialFocus = 3,
         )
     }
@@ -890,9 +890,9 @@ class PlayerActivity : ComponentActivity() {
 
     private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
 
-    /** GL 執行緒：影片類型換到下一個並存檔；劇院螢幕放回正前方（重新置中）。 */
+    /** GL thread: cycle to the next video type and save it; the theater screen is reset to straight ahead (recenter). */
     private fun cycleLayout() {
-        // 還沒讀到這支影片的校正就改，存檔時會蓋掉影片旁原本的校正
+        // If this video's calibration has not been read yet, changing it would overwrite the calibration next to the video when saved
         if (!sceneLoaded) {
             message = getString(R.string.player_scene_loading)
             runOnUiThread { refreshStatus() }
@@ -905,7 +905,7 @@ class PlayerActivity : ComponentActivity() {
         saveScene(s)
     }
 
-    /** GL 執行緒：切換置中方式，記住並馬上用新方式重新置中。 */
+    /** GL thread: switch the recentering mode, remember it, and recenter immediately with the new mode. */
     private fun toggleFullRecenter() {
         val full = !tracker.fullRecenter
         tracker.fullRecenter = full
@@ -922,9 +922,9 @@ class PlayerActivity : ComponentActivity() {
         menu.placeInFront(lastHead)
     }
 
-    // ------------------------------------------------------------------ 工具
+    // ------------------------------------------------------------------ Utilities
 
-    /** 版本標籤的顯示文字：ORIGINAL_LABEL 是內部常數，畫面上換成目前語言的「原檔」。 */
+    /** Version label text: ORIGINAL_LABEL is an internal constant; on screen it is replaced with the "original" label in the current language. */
     private fun variantLabel(label: String) =
         if (label == ORIGINAL_LABEL) getString(R.string.player_variant_original) else label
 
@@ -936,7 +936,7 @@ class PlayerActivity : ComponentActivity() {
     private fun goImmersive() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // 讓畫面延伸到瀏海/挖孔區域，螢幕中心才會等於實體螢幕中心
+        // Extend the picture into the notch/cutout area so the screen center equals the physical screen center
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }

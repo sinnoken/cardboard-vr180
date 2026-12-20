@@ -7,10 +7,10 @@ import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 控制列的圖示，用簡單幾何圖形畫，不需要圖示字型或圖檔。 */
+/** Control bar icons, drawn with simple geometry, so no icon font or image files are needed. */
 enum class Icon { PLAY, PAUSE, REPLAY, REWIND, FORWARD, PREV, NEXT, ZOOM_OUT, ZOOM_IN, RECENTER, SETTINGS, EXIT }
 
-/** 畫控制列圖示；自己持有 Paint 與 Path，重複使用不每次配置。 */
+/** Draws control bar icons; keeps its own Paint and Path, so they are reused rather than allocated each time. */
 internal class IconPainter {
     private val iconFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val iconStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -18,7 +18,7 @@ internal class IconPainter {
     }
     private val path = Path()
 
-    /** s：圖示半徑（像素）。 */
+    /** s: icon radius (pixels). */
     fun draw(canvas: Canvas, icon: Icon, cx: Float, cy: Float, s: Float, color: Int) {
         iconFill.color = color
         iconStroke.color = color
@@ -56,7 +56,7 @@ internal class IconPainter {
             Icon.REPLAY -> {
                 val r = s * 0.7f
                 canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -60f, 300f, false, iconStroke)
-                // 箭頭在弧線起點（右上方）
+                // The arrow is at the arc's start point (upper right)
                 val a = Math.toRadians(-60.0)
                 val ax = cx + r * cos(a).toFloat()
                 val ay = cy + r * sin(a).toFloat()

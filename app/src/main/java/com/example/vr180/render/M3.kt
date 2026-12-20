@@ -3,7 +3,7 @@ package com.example.vr180.render
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 3x3 旋轉矩陣小工具，FloatArray(9)，列優先（row-major）。 */
+/** 3x3 rotation matrix helpers, FloatArray(9), row-major. */
 object M3 {
     fun identity() = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
 
@@ -25,7 +25,7 @@ object M3 {
         a[6] * x + a[7] * y + a[8] * z,
     )
 
-    /** 繞 y 軸（向上）。正角度讓前方方向往 -x 轉；對應影片時代表畫面往右移。 */
+        /** Rotation about the y axis (up). A positive angle turns the forward direction toward -x; for video this moves the picture to the right. */
     fun rotY(rad: Float): FloatArray {
         val c = cos(rad); val s = sin(rad)
         return floatArrayOf(c, 0f, s, 0f, 1f, 0f, -s, 0f, c)

@@ -24,8 +24,8 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * 硬體解碼器 → SurfaceTexture（OES 外部貼圖，零複製）→ 這裡的著色器 → 螢幕。
- * 所有參數都以 @Volatile 不可變物件交換；選單邏輯在 GL 執行緒的 [frameHook] 中執行。
+ * Hardware decoder → SurfaceTexture (OES external texture, zero-copy) → shaders here → screen.
+ * All parameters are exchanged as @Volatile immutable objects; menu logic runs in [frameHook] on the GL thread.
  */
 class VrRenderer(
     private val tracker: HeadTracker,
@@ -43,10 +43,10 @@ class VrRenderer(
     @Volatile var videoZoom: Float = 1f
         private set
 
-    /** 影片類型設成「自動」時用的判斷結果（播放器依檔名、檔頭更新）。 */
+    /** Decision result used when the video type is set to "auto" (the player updates it from the file name and header). */
     @Volatile var autoLayout: VideoLayout = VideoLayout.VR180
 
-    /** 影片畫面的寬高比（含像素比例）；劇院模式的螢幕依這個比例，不變形。 */
+    /** Video aspect ratio (including pixel aspect); theater-mode screens follow this ratio so the picture is not distorted. */
     @Volatile var videoAspect: Float = 16f / 9f
 
     fun adjustVideoZoom(delta: Float) {
@@ -54,23 +54,23 @@ class VrRenderer(
     }
 
     /**
-     * 切換影片時暫停取用新畫面，貼圖停在上一支的最後一格。舊解碼器關掉到新影片第一幀之間，
-     * 有些解碼器會送出空白或黑色的畫面；不取用就不會閃黑。新影片第一幀出來時由播放器解除。
+     * When switching videos, stop taking new frames and keep the texture on the last frame of the previous video. Between the old decoder shutting down and the new video's first frame,
+     * some decoders output blank or black frames; not taking them avoids a black flash. The player releases this when the new video's first frame arrives.
      */
     @Volatile var holdVideoFrame: Boolean = false
 
     /**
-     * 切換影片時把畫面平滑調暗（true），新影片出來後平滑恢復（false）。兩支影片亮暗差很多時，
-     * 眼睛不會被突然的亮度變化刺到。
+     * When switching videos, fade the picture dim (true), then smoothly restore it when the new video arrives (false). When the two videos differ a lot in brightness,
+     * this avoids a sudden brightness change that hurts the eyes.
      */
     @Volatile var dimVideo: Boolean = false
     private var videoGain = 1f
     private var lastFrameNanos = 0L
 
-    /** 每幀在 GL 執行緒呼叫，傳入頭部矩陣；選單在這裡做視線判定與重繪。 */
+    /** Called every frame on the GL thread with the head matrix; the menu does gaze detection and redraw here. */
     var frameHook: ((head: FloatArray) -> Unit)? = null
 
-    // 選單面板（僅限 GL 執行緒存取）
+    // Menu panel (GL thread access only)
     var uiOn = false
     var uiF = floatArrayOf(0f, 0f, -1f)
     var uiR = floatArrayOf(1f, 0f, 0f)
@@ -87,7 +87,7 @@ class VrRenderer(
     private var width = 1
     private var height = 1
 
-    /** 螢幕高度（橫放時的短邊）毫米。GL 畫面還沒建立時是 0。 */
+    /** Screen height (the short side in landscape), in millimeters. 0 until the GL surface is created. */
     val screenHeightMm: Float get() = if (height > 1 && pxPerMm > 0f) height / pxPerMm else 0f
     private val loc = HashMap<String, Int>()
 
@@ -118,7 +118,7 @@ class VrRenderer(
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        // 先放一個 1x1 透明貼圖
+        // Start with a 1x1 transparent texture
         uiTexW = 0; uiTexH = 0
         uploadUi(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
 
@@ -134,7 +134,7 @@ class VrRenderer(
     private var uiTexW = 0
     private var uiTexH = 0
 
-    /** 只能在 GL 執行緒呼叫。尺寸沒變時只更新內容（texSubImage2D），不重新配置 4.8 MB 的貼圖空間。 */
+    /** Call on the GL thread only. When the size is unchanged, only update the content (texSubImage2D) and do not reallocate the 4.8 MB texture. */
     fun uploadUi(bmp: Bitmap) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, uiTex)
         if (bmp.width == uiTexW && bmp.height == uiTexH) {
@@ -152,9 +152,9 @@ class VrRenderer(
             surfaceTexture?.updateTexImage()
             surfaceTexture?.getTransformMatrix(texMatrix)
         }
-        // 感測器時間戳跟 elapsedRealtimeNanos 同一個時間基準（含深度睡眠），用 nanoTime 會讓樣本年齡永遠算成 0
+        // The sensor timestamp uses the same time base as elapsedRealtimeNanos (including deep sleep); with nanoTime the sample age would always be 0
         frameHook?.invoke(tracker.headMatrix(SystemClock.elapsedRealtimeNanos()))
-        // 選單重畫、上傳貼圖可能花好幾 ms：畫面用的頭部方向在那之後重新取，不拿舊的去畫
+        // Menu redraw and texture upload can take several ms: the head direction used for the picture is re-read after that, not taken from before
         val now = SystemClock.elapsedRealtimeNanos()
         val head = tracker.headMatrix(now)
         updateVideoGain(now)
@@ -168,13 +168,13 @@ class VrRenderer(
             VerticalAlignment.CENTER -> height / 2f + l.lensHeightMm * pxmm
         }
         val offX = l.offsetXMm * pxmm
-        // 手機歪斜時只有鏡片中心的位置會變：兩中心沿著傾斜的連線分開。
-        // 不需要旋轉畫面本身——陀螺儀量的就是手機方向，畫面已經對世界保持水平。
+        // When the phone is tilted, only the lens center positions change: the two centers separate along the tilted line.
+        // The picture itself is not rotated: the gyro measures the phone's orientation, and the picture is already kept level with the world.
         val tilt = rad(l.tiltDeg)
         val sepX = halfSep * cos(tilt)
         val sepY = halfSep * sin(tilt)
 
-        // 場景校正：內容 ← 世界 = Rs⁻¹；單眼修正（垂直落差、匯聚）各分一半給兩眼
+        // Scene calibration: content ← world = Rs⁻¹; per-eye correction (vertical offset, convergence) is split equally between the eyes
         val rs = M3.mul(M3.rotY(rad(s.yawDeg)), M3.rotX(rad(s.pitchDeg)), M3.rotZ(rad(s.rollDeg)))
         val contentFromWorld = M3.transpose(rs)
 
@@ -238,7 +238,7 @@ class VrRenderer(
         }
     }
 
-    /** 調暗約 0.25 秒到 35%，恢復約 0.4 秒；依實際經過時間計算，跟畫面更新率無關。 */
+    /** Dim to 35% over about 0.25 s and restore over about 0.4 s; computed from the actual elapsed time, independent of the frame rate. */
     private fun updateVideoGain(now: Long) {
         val dt = if (lastFrameNanos == 0L) 0f else ((now - lastFrameNanos) * 1e-9f).coerceIn(0f, 0.1f)
         lastFrameNanos = now
@@ -276,7 +276,7 @@ class VrRenderer(
     }
 
     companion object {
-        private const val DIM_GAIN = 0.35f   // 切換影片時調暗到的亮度
+        private const val DIM_GAIN = 0.35f   // brightness dimmed to when switching videos
         const val VIDEO_ZOOM_MIN = 0.5f
         const val VIDEO_ZOOM_MAX = 1.5f
         const val VIDEO_ZOOM_STEP = 0.1f

@@ -10,8 +10,8 @@ import kotlin.math.abs
 import kotlin.math.atan2
 
 /**
- * 靜置檢測：手機平放桌上不動，量測 GAME_ROTATION_VECTOR 的水平方向漂移速率。
- * 以最小平方法擬合「方位角 vs 時間」的斜率；若期間手機被移動（傾角變化過大）則判定無效。
+ * Stationary detection: with the phone lying flat and still, measure the horizontal drift rate from GAME_ROTATION_VECTOR.
+ * Fit the slope of azimuth vs. time by least squares; if the phone was moved during the window (tilt changed too much), the result is marked invalid.
  */
 class DriftMeter(context: Context) : SensorEventListener {
     private val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -41,9 +41,9 @@ class DriftMeter(context: Context) : SensorEventListener {
     override fun onSensorChanged(e: SensorEvent) {
         val r = FloatArray(9)
         SensorManager.getRotationMatrixFromVector(r, e.values)
-        // 裝置 Y 軸在世界座標中的方向；平放時 Y 軸是水平的，可用來算方位角
+        // Direction of the device Y axis in world coordinates; when lying flat the Y axis is horizontal, which gives the azimuth
         val h = atan2(r[1].toDouble(), r[4].toDouble())
-        val tilt = r[8].toDouble()   // 螢幕法線與「上」的夾角餘弦
+        val tilt = r[8].toDouble()   // cosine of the angle between the screen normal and "up"
         synchronized(this) {
             if (t0 == 0L) t0 = e.timestamp
             if (tiltRef.isNaN()) tiltRef = tilt
@@ -62,7 +62,7 @@ class DriftMeter(context: Context) : SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-    /** 回傳漂移速率（度/秒）；樣本不足時回傳 null。 */
+    /** Returns the drift rate (degrees/second); null when there are not enough samples. */
     fun driftDegPerSec(): Double? = synchronized(this) {
         val n = times.size
         if (n < 50) return null

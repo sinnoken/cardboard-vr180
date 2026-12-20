@@ -14,15 +14,15 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 頭部追蹤。
+ * Head tracking.
  *
- * - 使用 GAME_ROTATION_VECTOR：系統感測器融合已自動估算陀螺儀零偏，pitch/roll 由重力鎖定；
- *   刻意不用磁力計（手機內部干擾大、會跳）。代價是水平方向（yaw）會緩慢漂移。
- * - 漂移補償：用靜置檢測量到的漂移速率做線性抵銷。
- * - 重新置中：把目前面向設為正前方，同時重設漂移計時。fullRecenter 時連仰俯與傾斜一起重設（見 recenteredHead）。
- * - 延遲預測：依角速度把方向往前推算 predictionMs，減少轉頭時畫面拖曳感。
+ *   Uses GAME_ROTATION_VECTOR: the system sensor fusion already estimates the gyro bias; pitch/roll are locked to gravity.
+ *   The magnetometer is deliberately not used (phone interior interference is strong and makes it jump). The cost is that yaw drifts slowly.
+ * - Drift compensation: linearly cancel the drift rate measured by stationary detection.
+ * - Recenter: set the current facing as straight ahead and reset the drift timer. fullRecenter also resets pitch and roll (see recenteredHead).
+ * - Latency prediction: extrapolate the direction forward by predictionMs using angular velocity, to reduce the picture-drag feel while turning.
  *
- * 輸出座標系（GL 世界）：x = 東、y = 上、z = 南；眼睛看向 -z。
+ * Output coordinate system (GL world): x = east, y = up, z = south; eyes look toward -z.
  */
 class HeadTracker(context: Context, private val displayRotation: Int) : SensorEventListener {
 
@@ -35,13 +35,13 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
     val available get() = sensor != null
 
     private val lock = Any()
-    private val q = floatArrayOf(0f, 0f, 0f, 1f)   // x, y, z, w（世界 ← 裝置）
-    private val omega = FloatArray(3)             // 裝置座標系角速度 rad/s（平滑後）
+    private val q = floatArrayOf(0f, 0f, 0f, 1f)   // x, y, z, w (world ← device)
+    private val omega = FloatArray(3)             // angular velocity in device coordinates, rad/s (smoothed)
     private var lastTs = 0L
     private var hasSample = false
 
     private var yaw0 = 0f
-    private var ref = M3.identity()               // 置中當下的完整方向（全方向置中用）
+    private var ref = M3.identity()               // full orientation at the moment of recentering (used by full recenter)
     private var tRef = 0L
     @Volatile private var recenterPending = true
 
@@ -63,7 +63,7 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
             if (hasSample) {
                 val dt = (e.timestamp - lastTs) * 1e-9f
                 if (dt in 1e-4f..0.1f) {
-                    // dq = conj(q_prev) * q_cur  →  裝置座標系下的旋轉增量
+                    // dq = conj(q_prev) * q_cur  →  rotation delta in device coordinates
                     val d = qMul(floatArrayOf(-q[0], -q[1], -q[2], q[3]), cur)
                     if (d[3] < 0f) for (i in 0..3) d[i] = -d[i]
                     val angle = 2f * acos(d[3].coerceIn(-1f, 1f))
@@ -83,8 +83,8 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     /**
-     * 取得「世界 ← 螢幕」旋轉矩陣（row-major），已套用預測、重新置中與漂移補償。
-     * 在 GL 執行緒每幀呼叫。
+     * Get the world ← screen rotation matrix (row-major), with prediction, recentering, and drift compensation applied.
+     * Called on the GL thread every frame.
      */
     fun headMatrix(nowNanos: Long): FloatArray {
         val qp: FloatArray
@@ -102,7 +102,7 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
                 r, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remapped)
             else -> System.arraycopy(r, 0, remapped, 0, 9)
         }
-        // Android 世界（東、北、上）→ GL 世界（東、上、南）
+        // Android world (east, north, up) → GL world (east, up, south)
         val m = remapped
         val g = floatArrayOf(
             m[0], m[1], m[2],
@@ -110,7 +110,7 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
             -m[3], -m[4], -m[5],
         )
         if (recenterPending) {
-            // 正前方 = G * (0,0,-1)
+            // Straight ahead = G * (0,0,-1)
             yaw0 = atan2(-g[2], g[8])
             ref = g
             tRef = nowNanos

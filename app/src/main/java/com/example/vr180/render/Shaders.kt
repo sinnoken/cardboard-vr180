@@ -1,10 +1,10 @@
 package com.example.vr180.render
 
 /**
- * 單次繪製（single pass）：每個螢幕像素
- *   螢幕座標 → 相對鏡片中心的 tan 角 → 鏡片畸變校正 → 視線方向 → 頭部旋轉 → 取樣。
- * 不需要中間的 framebuffer，8K 影片貼圖只在這裡被取樣一次。
- * 畸變公式與 Cardboard SDK 相同：t_scene = t_screen · (1 + k1·r² + k2·r⁴)。
+ * Single pass: each screen pixel
+ *   screen coords → tan angle relative to lens center → lens distortion correction → gaze direction → head rotation → sample.
+ * No intermediate framebuffer is needed; the 8K video texture is sampled only once here.
+ * Distortion formula is the same as the Cardboard SDK: t_scene = t_screen · (1 + k1·r² + k2·r⁴).
  */
 object Shaders {
     const val VERTEX = """#version 300 es
@@ -19,31 +19,31 @@ precision highp float;
 uniform samplerExternalOES uVideo;
 uniform sampler2D uUi;
 uniform mat4 uTexMatrix;
-uniform mat3 uWorldFromEye;     // 頭部旋轉（含重新置中、漂移補償）
-uniform mat3 uContentFromEye;   // 再加上場景校正與單眼修正
-uniform vec2 uLensCenter;       // 視窗像素座標
+uniform mat3 uWorldFromEye;     // head rotation (incl. recenter and drift compensation)
+uniform mat3 uContentFromEye;   // plus scene calibration and per-eye correction
+uniform vec2 uLensCenter;       // viewport pixel coordinates
 uniform float uPxPerTan;
 uniform vec2 uK;                // k1, k2
 uniform float uMaxTan;
-uniform float uVideoOffset;     // 0.0 = 左半張, 0.5 = 右半張
-uniform int uEye;               // 0 左眼, 1 右眼
-uniform int uMode;              // 0 影片, 1 方格牆, 2 眼距對準圖, 3 對中心圖
+uniform float uVideoOffset;     // 0.0 = left half, 0.5 = right half
+uniform int uEye;               // 0 left eye, 1 right eye
+uniform int uMode;              // 0 video, 1 grid wall, 2 IPD alignment chart, 3 center chart
 uniform bool uHasVideo;
-uniform bool uGuide;            // 水平參考線
+uniform bool uGuide;            // horizontal guide line
 uniform bool uUiOn;
 uniform vec3 uUiF;
 uniform vec3 uUiR;
 uniform vec3 uUiU;
 uniform vec2 uUiHalf;
-uniform float uVideoGain;        // 切換影片時平滑調暗再恢復（0..1）
+uniform float uVideoGain;        // fades video dim on switch, then back up (0..1)
 uniform float uVideoZoom;        // 1.0 = default; bounds keep the source within its 180° eye region
-uniform int uLayout;             // 0 VR180 半球, 1 劇院（平面）, 2 劇院（左右並排 3D）
-uniform vec2 uScreenHalf;        // 劇院螢幕的半寬、半高（tan 角，螢幕在重新置中後的正前方）
+uniform int uLayout;             // 0 VR180 hemisphere, 1 theater (flat), 2 theater (side-by-side 3D)
+uniform vec2 uScreenHalf;        // theater screen half width/height (tan angle; screen is straight ahead after recenter)
 
 out vec4 fragColor;
 const float PI = 3.14159265;
 
-// 以像素為單位的抗鋸齒線條：coord 為整數處是線
+// Anti-aliased lines in pixel units: coord is on the line where it is an integer
 float gridLine(float coord, float widthPx) {
     float d = abs(fract(coord + 0.5) - 0.5);
     float w = max(fwidth(coord), 1e-5) * widthPx;
@@ -65,10 +65,10 @@ void main() {
     vec3 w = uWorldFromEye * eyeDir;
     vec3 col = vec3(0.0);
 
-    // uMode、uGuide、uUiOn 都是 uniform：以它們為條件的分支屬於 uniform control flow，
-    // 分支裡可以照常用 fwidth 與隱式導數取樣。各模式只算自己用得到的量，影片模式不付測試圖樣的成本。
+        // uMode, uGuide, and uUiOn are uniforms: branches on them are uniform control flow,
+        // so the branches can still use fwidth and implicit-derivative sampling. Each mode computes only what it needs; video mode does not pay for the test pattern.
     if (uMode == 0 && uLayout != 0) {
-        // 劇院模式：正前方 z=-1 平面上的一塊螢幕（在無限遠，兩眼看到同一個位置），其餘是暗色背景
+                // Theater mode: a screen on the z=-1 plane straight ahead (at infinity, both eyes see the same spot); the rest is a dark background
         col = vec3(0.03);
         float front = -w.z;
         if (uHasVideo && front > 0.0) {
@@ -95,9 +95,9 @@ void main() {
             col = mix(col, vec3(1.0, 0.25, 0.2), horizon * 0.8);
         }
     } else if (uMode == 1) {
-        // 方格牆：直線在正確的畸變校正下必須看起來是直的，轉頭時也必須固定不動
+                // Grid wall: lines must look straight after the correct distortion, and must stay fixed when the head turns
         float front = -w.z;
-        vec2 plane = w.xy / max(front, 0.05);           // 正前方 z=-1 平面上的座標
+        vec2 plane = w.xy / max(front, 0.05);           // coords on the z=-1 plane straight ahead
         float ax = atan(w.x, -w.z);
         float horizon = band(asin(clamp(w.y, -1.0, 1.0)), 2.5);
         float gridA = max(gridLine(plane.x * 4.0, 1.6), gridLine(plane.y * 4.0, 1.6));
@@ -113,7 +113,7 @@ void main() {
         }
         col = mix(col, vec3(1.0, 0.25, 0.2), horizon);
     } else if (uMode == 3) {
-        // 對中心（固定在螢幕上，不跟頭轉）：圓心要落在鏡片正中央，四邊外框要被鏡片邊緣切掉一樣多
+                // Center chart (fixed to the screen, not the head): the circle center must sit at the lens center, and the frame must be cut equally on all four sides by the lens edge
         float cRings = gridLine(length(te) * 10.0, 1.5);
         float cCross = max(band(te.x, 2.5), band(te.y, 2.5));
         float cEdge = band(max(abs(te.x), abs(te.y)) - uMaxTan * 0.97, 4.0);
@@ -122,8 +122,8 @@ void main() {
         col = mix(col, vec3(0.2, 0.9, 0.3), cCross);
         col = mix(col, vec3(1.0, 0.8, 0.2), cEdge);
     } else {
-        // 眼距對準圖（nonius）：左眼只看到十字的上半與左半，右眼只看到下半與右半。
-        // 鏡片間距正確時，兩半會在無限遠處接成一個完整的十字。
+                // IPD alignment chart (nonius): the left eye sees only the top and left halves of the cross, the right eye only the bottom and right halves.
+                // When the lens spacing is correct, the two halves join into one full cross at infinity.
         float front = -w.z;
         vec2 plane = w.xy / max(front, 0.05);
         float ax = atan(w.x, -w.z);
@@ -134,7 +134,7 @@ void main() {
         float ring = band(length(vec2(ax, ay)) - 0.30, 2.5);
         col = vec3(0.08);
         col = mix(col, vec3(0.25), gridA * 0.5);
-        col = mix(col, vec3(0.9, 0.9, 0.3), ring);      // 兩眼都看得到的融像參考圈
+        col = mix(col, vec3(0.9, 0.9, 0.3), ring);      // fusion reference ring, visible to both eyes
         float vSeg = (uEye == 0) ? step(0.015, ay) * step(ay, 0.22)
                                  : step(-0.22, ay) * step(ay, -0.015);
         float hSeg = (uEye == 0) ? step(-0.22, ax) * step(ax, -0.015)
@@ -143,7 +143,7 @@ void main() {
         col = mix(col, vec3(1.0), lineAy * hSeg);
     }
 
-    // ---- 選單面板（世界固定；以預乘 alpha 疊加）與視線準星：選單關著時完全不算、不取樣 ----
+        // ---- Menu panel (world-fixed; added with premultiplied alpha) and gaze reticle: not computed or sampled while the menu is closed ----
     if (uUiOn) {
         float df = dot(w, uUiF);
         vec3 qp = w / max(df, 1e-3);

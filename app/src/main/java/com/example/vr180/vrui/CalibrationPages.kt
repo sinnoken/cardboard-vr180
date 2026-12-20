@@ -14,15 +14,15 @@ import com.example.vr180.render.VrRenderer
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-/** 校正頁需要播放畫面提供的東西。全部只在 GL 執行緒呼叫。 */
+/** What the calibration page needs from the playback view. All calls are on the GL thread only. */
 internal interface CalibrationHost {
     val renderer: VrRenderer
     val menu: VrMenu
-    /** 最近一幀的頭部方向。 */
+    /** Head direction of the most recent frame. */
     val lastHead: FloatArray
-    /** 這支影片的場景校正是否已讀完。 */
+    /** Whether this video's scene calibration has finished reading. */
     val sceneLoaded: Boolean
-    /** 在狀態列顯示訊息（在主執行緒重畫狀態列）。 */
+    /** Show a message in the status line (the status line is redrawn on the main thread). */
     fun postMessage(text: String)
     fun saveScene(s: SceneCalib)
     fun saveLens(l: LensProfile)
@@ -30,8 +30,8 @@ internal interface CalibrationHost {
 }
 
 /**
- * 鏡片校正與這支影片的校正（場景校正）的選單頁。
- * 所有成員只在 GL 執行緒存取。
+ * Menu pages for lens calibration and this video's calibration (scene calibration).
+ * All members are accessed on the GL thread only.
  */
 internal class CalibrationPages(private val context: Context, private val host: CalibrationHost) {
 
@@ -44,12 +44,12 @@ internal class CalibrationPages(private val context: Context, private val host: 
 
     private var lensBeforeEdit: LensProfile? = null
     private var sceneBeforeEdit: SceneCalib? = null
-    var aiming = false                      // 「設定正前方」等待使用者按鍵
+    var aiming = false                      // waiting for the user to press a key to set the forward direction
 
     fun isCalibPage(p: MenuPage?) =
         p === lensPage || p === scenePage || p === sceneAdvancedPage || p === aimPage
 
-    /** 校正頁沒按「儲存」就離開：還原修改並提示。 */
+    /** Leaving the calibration page without pressing "Save": revert changes and show a notice. */
     private fun discardCalibration() {
         when (menu.page) {
             lensPage -> lensBeforeEdit?.let { renderer.lens = it }
@@ -59,7 +59,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
         host.postMessage(context.getString(R.string.player_calib_discarded))
     }
 
-    // ---- 這支影片的校正（場景校正）----
+    // ---- This video's calibration (scene calibration) ----
 
     fun openScene() {
         if (!host.sceneLoaded) {
@@ -110,7 +110,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
         )
     }
 
-    /** 對準模式：使用者看向想要的正前方，按 A 或點螢幕。 */
+    /** Aim mode: the user looks at the desired forward direction and presses A or taps the screen. */
     val aimPage: MenuPage by lazy {
         MenuPage(
             title = { context.getString(R.string.player_set_forward) },
@@ -121,8 +121,8 @@ internal class CalibrationPages(private val context: Context, private val host: 
     }
 
     /**
-     * 把目前視線看到的影片方向設成正前方（同時決定水平方向與仰俯，地平線不變）。
-     * 內容方向 c = Rs⁻¹·g；要找新的 Rs' = rotY(yaw')·rotX(pitch')·rotZ(roll) 使 Rs'·c = (0,0,-1)。
+     * Set the video direction seen by the current gaze as forward (sets both the horizontal direction and pitch; the horizon stays the same).
+     * Content direction c = Rs⁻¹·g; find the new Rs' = rotY(yaw')·rotX(pitch')·rotZ(roll) so that Rs'·c = (0,0,-1).
      */
     fun captureFront() {
         val s = renderer.scene
@@ -159,7 +159,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
         )
     }
 
-    // ---- 鏡片校正 ----
+    // ---- Lens calibration ----
 
     fun openLens() {
         lensBeforeEdit = renderer.lens
@@ -213,7 +213,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
                             if (renderer.lens.alignment == VerticalAlignment.CENTER) "%+.1f mm".format(renderer.lens.lensHeightMm)
                             else "%.1f mm".format(renderer.lens.lensHeightMm)
                         },
-                        // 「上下位置」的 − / + 一律代表畫面往下 / 往上；以上緣為基準時數值方向相反
+                        // The − / + for "up/down position" always mean the picture moves down / up; when anchored to the top edge, the numeric direction is reversed
                         dec = { renderer.lens = moveLensVertical(renderer.lens, -0.5f) },
                         inc = { renderer.lens = moveLensVertical(renderer.lens, +0.5f) },
                     ),
@@ -226,7 +226,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
                             }
                         )
                     }) {
-                        // 只換表示方式：數值依螢幕高度換算，畫面不會跳
+                        // Only changes the display format: the value is converted by screen height; the picture does not jump
                         val all = VerticalAlignment.entries
                         val next = all[(renderer.lens.alignment.ordinal + 1) % all.size]
                         renderer.lens = changeLensAlignment(renderer.lens, next, renderer.screenHeightMm)
@@ -242,13 +242,13 @@ internal class CalibrationPages(private val context: Context, private val host: 
                 listOf(
                     MenuItem.Button({ context.getString(R.string.player_cancel) }) { discardCalibration(); host.backToMain() },
                     MenuItem.Button({ context.getString(R.string.player_cardboard_defaults) }) {
-                        // 只換數值，保留目前設定檔的名稱；按「儲存」才會寫入
+                        // Only changes the value and keeps the current profile name; it is written only when "Save" is pressed
                         val cur = renderer.lens
                         renderer.lens = LensProfile.cardboardDefault().copy(id = cur.id, name = cur.name)
                     },
                     MenuItem.Button({ context.getString(R.string.player_save) }) {
                         val l = renderer.lens
-                        // 預設檔永遠不會被修改：從預設檔出發的校正結果另存成新的設定檔
+                        // The default profile is never modified: calibration results made from the default are saved as a new profile
                         val toSave = if (l.isPreset) l.copy(
                             id = java.util.UUID.randomUUID().toString(),
                             name = context.getString(R.string.player_my_viewer_name, l.displayName(context)),

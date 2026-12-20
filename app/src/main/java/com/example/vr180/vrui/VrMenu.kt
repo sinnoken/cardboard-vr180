@@ -18,7 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** 選單項目。數值類用 Stepper：控制器左右鍵調整，視線則看著 − / + 再按鍵。 */
+/** Menu item. Numeric values use a Stepper: the controller's left/right keys adjust, and gazing at − / + then pressing adjusts. */
 sealed class MenuItem {
     data class Button(val label: () -> String, val action: () -> Unit) : MenuItem()
     data class Stepper(
@@ -29,8 +29,8 @@ sealed class MenuItem {
     ) : MenuItem()
 
     /**
-     * 進度列。控制器左右鍵呼叫 step(±1)；看著列上某個位置按確認就跳到那裡（seekTo 收到 0..1）。
-     * fraction 小於 0 代表還不知道長度。
+     * Progress bar. The controller's left/right call step(±1); looking at a position on the bar and pressing confirm jumps there (seekTo receives 0..1).
+     * fraction below 0 means the length is not yet known.
      */
     data class Seek(
         val label: () -> String,
@@ -39,7 +39,7 @@ sealed class MenuItem {
         val seekTo: (Float) -> Unit,
     ) : MenuItem()
 
-    /** 控制列上的圖示按鈕；焦點落在它上面時，label 顯示在圖示下方。停用時畫成灰色、按了沒反應。 */
+    /** Icon button on the control bar; when focused its label is shown below the icon. When disabled it is drawn gray and does nothing when pressed. */
     data class IconButton(
         val icon: () -> Icon,
         val label: () -> String,
@@ -49,29 +49,29 @@ sealed class MenuItem {
 }
 
 /**
- * PANEL：整面文字面板（設定、校正）。
- * BAR：像一般播放器的底部控制列，只畫在面板下緣，其餘透明，不擋影片。
+ * PANEL: the full text panel (settings, calibration).
+ * BAR: a bottom control bar like a normal player; drawn only along the panel's lower edge, the rest is transparent so it does not block the video.
  */
 enum class PageStyle { PANEL, BAR }
 
 class MenuPage(
-    /** 每次重畫時讀取：切換影片後主選單的標題要跟著換。 */
+    /** Read on every redraw: after switching videos the main menu title must change too. */
     val title: () -> String,
     val hint: () -> String,
     val rows: List<List<MenuItem>>,
     val onBack: () -> Unit,
     val showStatus: Boolean = false,
     val style: PageStyle = PageStyle.PANEL,
-    /** 打開這頁時的焦點（依閱讀順序的格子編號）。 */
+    /** Focus when opening this page (cell index in reading order). */
     val initialFocus: Int = 0,
 )
 
 enum class NavAction { UP, DOWN, LEFT, RIGHT, SELECT, BACK }
 
 /**
- * 世界固定的 VR 選單面板。
- * 所有方法都必須在 GL 執行緒呼叫（由 VrRenderer.frameHook 與 glView.queueEvent 驅動）。
- * 面板畫在 Bitmap 上（Android Canvas，可直接用中文字型），再當成貼圖交給著色器。
+ * World-fixed VR menu panel.
+ * All methods must be called on the GL thread (driven by VrRenderer.frameHook and glView.queueEvent).
+ * The panel is drawn on a Bitmap (Android Canvas, which can directly use CJK fonts) and handed to the shader as a texture.
  */
 class VrMenu {
     private val bmpW = 1200
@@ -84,7 +84,7 @@ class VrMenu {
     var page: MenuPage? = null
         private set
 
-    // 面板在世界中的位置
+    // Position of the panel in the world
     val f = floatArrayOf(0f, 0f, -1f)
     val r = floatArrayOf(1f, 0f, 0f)
     val u = floatArrayOf(0f, 1f, 0f)
@@ -97,16 +97,16 @@ class VrMenu {
     private var focus = 0
     private var gazeCell: Int? = null
     private var gazeZone = Zone.NONE
-    private var gazeSeek = -1f          // 視線在進度列上的位置 0..1，不在進度列上是 -1
+    private var gazeSeek = -1f          // gaze position on the progress bar, 0..1; -1 when not on the bar
 
-    // 面板剛放到視線前方時，面板中心可能剛好落在某一格上（例如主選單的「設定…」）。
-    // 先忽略那一格，等視線移到別格才開始搶焦點，打開選單就按確認仍然是原本焦點的項目。
+    // Right after the panel is placed in front of the gaze, its center may land exactly on a cell (e.g. "Settings…" on the main menu).
+    // Ignore that cell until the gaze moves to another cell; only then start taking focus, so pressing OK right after opening the menu still activates the originally focused item.
     private var gazeArmed = true
     private var gazeStart: Int? = null
     private var gazeStartSet = false
     private var dirty = true
 
-    /** 播放狀態等外部文字，任一執行緒都可以設定。 */
+    /** External text such as playback state; may be set from any thread. */
     @Volatile var status: String = ""
 
     fun show(p: MenuPage, head: FloatArray) {
@@ -119,7 +119,7 @@ class VrMenu {
         dirty = true
     }
 
-    /** 換頁但保持面板位置。 */
+    /** Change page but keep the panel position. */
     fun open(p: MenuPage) {
         page = p
         layout()
@@ -134,16 +134,16 @@ class VrMenu {
         dirty = true
     }
 
-    /** 暫時收起面板，保留目前頁面與焦點（校正時看清楚測試圖樣）。 */
+    /** Temporarily hide the panel, keeping the current page and focus (so the test pattern is visible during calibration). */
     fun conceal() {
         visible = false
         dirty = true
     }
 
-    /** conceal() 收起的面板。 */
+    /** The panel hidden by conceal(). */
     val concealed get() = !visible && page != null
 
-    /** 重新顯示 conceal() 收起的面板，放回視線前方。 */
+    /** Show the panel hidden by conceal() again, placing it in front of the gaze. */
     fun reveal(head: FloatArray, pitchDeg: Float?) {
         if (page == null) return
         placeInFront(head, pitchDeg)
@@ -154,21 +154,21 @@ class VrMenu {
     fun invalidate() { dirty = true }
 
     /**
-     * 把面板放到視線前方。pitchDeg 為 null 時跟著目前視線；
-     * 給定角度（例如 -36°）時放在水平前方偏下，讓正中央的校正圖樣不被擋住。
+     * Place the panel in front of the gaze. When pitchDeg is null, it follows the current gaze;
+     * when an angle is given (e.g. -36°), it is placed slightly below horizontal forward so the center calibration pattern is not blocked.
      */
     fun placeInFront(head: FloatArray, pitchDeg: Float? = null) {
         gazeArmed = false
         gazeStartSet = false
         val fw = M3.apply(head, 0f, 0f, -1f)
-        // 面板保持直立：右方向取水平面上的向量
+        // Panel stays upright: the right direction is the vector in the horizontal plane
         var rx = -fw[2]; var rz = fw[0]
         val n = sqrt(rx * rx + rz * rz)
         if (n < 1e-3f) { rx = 1f; rz = 0f } else { rx /= n; rz /= n }
         val rr = floatArrayOf(rx, 0f, rz)
         val ff = if (pitchDeg == null) fw else {
             val p = Math.toRadians(pitchDeg.toDouble())
-            val hx = rz; val hz = -rx            // 水平前方 = up × right
+            val hx = rz; val hz = -rx            // horizontal forward = up × right
             floatArrayOf((hx * cos(p)).toFloat(), sin(p).toFloat(), (hz * cos(p)).toFloat())
         }
         System.arraycopy(normalize(ff), 0, f, 0, 3)
@@ -176,7 +176,7 @@ class VrMenu {
         System.arraycopy(normalize(cross(rr, f)), 0, u, 0, 3)
     }
 
-    /** 每幀呼叫：視線落在哪個項目上。回傳 true 表示面板需要重新上傳。 */
+    /** Called every frame: which item the gaze is on. Returns true if the panel needs to be re-uploaded. */
     fun onFrame(head: FloatArray): Boolean {
         if (visible) {
             val g = M3.apply(head, 0f, 0f, -1f)
@@ -195,7 +195,7 @@ class VrMenu {
                         hit = idx
                         val c = cells[idx]
                         if (c.item is MenuItem.Seek) {
-                            // 量化到 1/200，視線微動時不必每幀重畫
+                            // Quantize to 1/200 so small gaze movements do not redraw every frame
                             seek = (((bx - c.rect.left - seekInset) / (c.rect.width() - 2 * seekInset)).coerceIn(0f, 1f) * 200f).toInt() / 200f
                         }
                         if (c.item is MenuItem.Stepper) {
@@ -213,34 +213,34 @@ class VrMenu {
                 if (hit != gazeStart) gazeArmed = true
                 else { hit = null; zone = Zone.NONE; seek = -1f }
             }
-            // 視線移到「另一個」項目時才搶走焦點，避免蓋掉控制器的選擇
+            // Take focus only when the gaze moves onto "another" item, to avoid overriding the controller's selection
             if (hit != gazeCell) {
                 gazeCell = hit
                 if (hit != null) { focus = hit; rememberBarIcon() }
                 dirty = true
             }
             if (zone != gazeZone) { gazeZone = zone; dirty = true }
-            // 頭部微動會在量化邊界來回跳：差超過 1.5 格才更新，濾掉抖動造成的整張重畫
+            // Head jitter bounces at quantization boundaries: update only when the difference exceeds 1.5 cells, filtering out jitter-induced full redraws
             if ((seek < 0f) != (gazeSeek < 0f) || abs(seek - gazeSeek) >= 1.5f / 200f) {
                 gazeSeek = seek; dirty = true
             }
         }
-        // 面板收起時不畫也不上傳貼圖（播放中每秒都會 invalidate）；dirty 留著，下次顯示時再畫
+        // When the panel is hidden, do not draw or upload the texture (it is invalidated every second during playback); keep dirty set so it draws when next shown
         if (!dirty || !visible) return false
         draw()
         dirty = false
         return true
     }
 
-    /** 控制器（或 Cardboard 按鈕）輸入。回傳是否已處理。 */
+    /** Controller (or Cardboard button) input. Returns whether it was handled. */
     fun handle(a: NavAction): Boolean {
         val p = page ?: return false
         if (!visible) return false
         if (cells.isEmpty()) return false
         val cur = cells[focus.coerceIn(cells.indices)]
         when (a) {
-            // 上下鍵依閱讀順序走到上一格／下一格：同一列有兩個數值項目時（例如 k1、k2），
-            // 左右鍵已經拿去調數值，只有這樣右邊那格才走得到
+            // Up/down move to the previous/next cell in reading order: when a row has two value items (e.g. k1, k2),
+            // left/right are already used to adjust values, so this is the only way to reach the right-hand cell
             NavAction.UP, NavAction.DOWN -> {
                 focus = if (p.style == PageStyle.BAR) barVertical(cur, a == NavAction.UP)
                     else (focus + if (a == NavAction.UP) -1 else 1).coerceIn(cells.indices)
@@ -261,13 +261,13 @@ class VrMenu {
             NavAction.SELECT -> when (val item = cur.item) {
                 is MenuItem.Button -> item.action()
                 is MenuItem.IconButton -> if (item.enabled()) item.action()
-                // 視線的 − / + 區只對「視線所在的那一格」有效，避免視線在 A、焦點在 B 時調到 B
+                // The gaze − / + zone only applies to the cell the gaze is on, so a gaze on A with focus on B does not adjust B
                 is MenuItem.Stepper -> when (if (gazeCell == focus) gazeZone else Zone.NONE) {
                     Zone.DEC -> item.dec()
                     Zone.INC -> item.inc()
                     Zone.NONE -> {}
                 }
-                // 只有視線正落在進度列上才跳，焦點在進度列但視線在別處時不動
+                // Jump only when the gaze is on the progress bar; if focus is on the bar but the gaze is elsewhere, do nothing
                 is MenuItem.Seek -> if (gazeCell == focus && gazeSeek >= 0f) item.seekTo(gazeSeek)
             }
             NavAction.BACK -> p.onBack()
@@ -277,7 +277,7 @@ class VrMenu {
         return true
     }
 
-    /** 控制列上最後一個有焦點的圖示（不論是控制器還是視線移過去的）；打開頁面時是播放鍵。 */
+    /** The last focused icon on the control bar (by controller or gaze); the play button when the page opens. */
     private var barReturn = -1
 
     private fun rememberBarIcon() {
@@ -285,7 +285,7 @@ class VrMenu {
         if (page?.style == PageStyle.BAR && c.item is MenuItem.IconButton) barReturn = focus
     }
 
-    /** 控制列的上下鍵：在進度列與圖示列之間移動；回到圖示列時回到最後一個有焦點的圖示。 */
+    /** Up/down on the control bar: moves between the progress bar and the icon row; returning to the icon row goes to the last focused icon. */
     private fun barVertical(cur: Cell, up: Boolean): Int {
         val target = cur.row + if (up) -1 else 1
         val row = cells.withIndex().filter { it.value.row == target }
@@ -294,27 +294,27 @@ class VrMenu {
         return row.minBy { abs(it.value.rect.centerX() - cur.rect.centerX()) }.index
     }
 
-    /** 視線是否正落在某個項目上（Cardboard 按鈕據此決定要「選取」還是「關閉選單」）。 */
+    /** Whether the gaze is on an item (the Cardboard button uses this to choose between "select" and "close menu"). */
     fun isGazingAtItem() = visible && gazeCell != null
 
-    /** 目前焦點是否在進度列上（按住左右時要節流）。 */
+    /** Whether focus is on the progress bar (left/right is throttled while held). */
     fun focusedIsSeek(): Boolean =
         visible && cells.isNotEmpty() && cells[focus.coerceIn(cells.indices)].item is MenuItem.Seek
 
-    /** 目前焦點是否在數值項目上（按住左右時才加速）。 */
+    /** Whether focus is on a value item (left/right accelerates only while held). */
     fun focusedIsStepper(): Boolean =
         visible && cells.isNotEmpty() && cells[focus.coerceIn(cells.indices)].item is MenuItem.Stepper
 
-    // ---------------- 版面與繪製 ----------------
+    // ---------------- Layout and drawing ----------------
 
     private val pad = 36f
     private val titleH = 84f
     private val hintH = 190f
     private val rowH = 82f
     private val gap = 10f
-    private val seekInset = 24f   // 進度列左右內縮，視線換算與繪製共用
+    private val seekInset = 24f   // progress bar inset on left and right; shared by gaze mapping and drawing
 
-    // 控制列：面板下緣的一條。面板中心就是打開時的視線方向，控制列在它下方，影片中央不被擋住
+    // Control bar: a strip along the panel's lower edge. The panel center is the gaze direction at open; the control bar sits below it so the center of the video is not blocked
     private val barRect = RectF(40f, 585f, 1160f, 990f)
     private val barPad = 28f
     private val barSeekTop = barRect.top + 160f
@@ -338,7 +338,7 @@ class VrMenu {
         cells = list
     }
 
-    /** 控制列只有兩列：第一列進度列，第二列圖示。 */
+    /** The control bar has two rows: the first is the progress bar, the second is icons. */
     private fun layoutBar(p: MenuPage) {
         val list = ArrayList<Cell>()
         val left = barRect.left + barPad
@@ -394,7 +394,7 @@ class VrMenu {
         canvas.drawRoundRect(RectF(0f, 0f, bmpW.toFloat(), bmpH.toFloat()), 36f, 36f, bg)
         canvas.drawText(p.title(), pad, pad + 52f, titlePaint)
 
-        // 狀態（含錯誤訊息）放在說明前面：超過 5 行時被截掉的是說明，不是錯誤訊息
+        // Status (including error messages) goes before the description: when over 5 lines, the description is cut off, not the error message
         val hint = listOf(if (p.showStatus) status else "", p.hint())
             .filter { it.isNotBlank() }.joinToString("\n")
         val sl = StaticLayout.Builder.obtain(hint, 0, hint.length, hintPaint, (bmpW - 2 * pad).toInt())
@@ -417,7 +417,7 @@ class VrMenu {
                     val left = RectF(c.rect.left, c.rect.top, c.rect.left + zw, c.rect.bottom)
                     val right = RectF(c.rect.right - zw, c.rect.top, c.rect.right, c.rect.bottom)
                     if (focused && gazeCell == i) {
-                        // 視線在中間時按鍵不會有作用：把兩側淡淡標出來，提示要看著 − 或 + 才能調整
+                        // Keys do nothing when the gaze is centered: faintly mark both sides to hint at looking at − or + to adjust
                         canvas.drawRoundRect(left, 18f, 18f, if (gazeZone == Zone.DEC) zoneBg else zoneHintBg)
                         canvas.drawRoundRect(right, 18f, 18f, if (gazeZone == Zone.INC) zoneBg else zoneHintBg)
                     }
@@ -452,7 +452,7 @@ class VrMenu {
         val title = TextUtils.ellipsize(p.title(), barTitlePaint, textW, TextUtils.TruncateAt.END).toString()
         canvas.drawText(title, barRect.left + barPad, barRect.top + barPad + 34f, barTitlePaint)
 
-        // 狀態（錯誤訊息排最前面）最多兩行，超過截掉
+        // Status (error message first): at most two lines, the rest is cut off
         val st = if (p.showStatus) status else ""
         if (st.isNotBlank()) {
             val sl = StaticLayout.Builder.obtain(st, 0, st.length, barStatusPaint, textW.toInt())
@@ -482,7 +482,7 @@ class VrMenu {
             }
         }
 
-        // 焦點所在圖示的名稱：鏡片下圖示會糊，有字比較不會按錯
+        // Name of the focused icon: icons under the lens are blurry, so text avoids mis-presses
         val fc = cells.getOrNull(focus)
         val fi = fc?.item
         if (fc != null && fi is MenuItem.IconButton) {
