@@ -39,11 +39,11 @@ abstract class ScreenshotTest(private val lang: String) {
 
     private val store by lazy { ProfileStore(RuntimeEnvironment.getApplication()) }
 
-    /** waitForText: content loaded off the main thread (Dispatchers.IO), which the compose test does not wait for. */
-    private fun capture(name: String, waitForText: String? = null, content: @Composable () -> Unit) {
+    /** waitForTexts: content loaded off the main thread (Dispatchers.IO), which the compose test does not wait for. */
+    private fun capture(name: String, vararg waitForTexts: String, content: @Composable () -> Unit) {
         compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) { Surface { content() } } }
-        if (waitForText != null) {
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(waitForText).fetchSemanticsNodes().isNotEmpty() }
+        for (text in waitForTexts) {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/${lang}_$name.png")
@@ -60,7 +60,8 @@ abstract class ScreenshotTest(private val lang: String) {
     @Test fun browser() {
         // One hand-set type, so the list shows both badge styles
         store.saveManualType(DemoSource.sidecar("", "Family dinner").key, VideoLayout.FLAT)
-        capture("browser", waitForText = "Iceland trip vr") { BrowserScreen(DemoSource, store) }
+        // The scan and the type records load separately; wait for both so the hand-set badge is in the image
+        capture("browser", "Iceland trip vr", "2D ✎") { BrowserScreen(DemoSource, store) }
     }
 
     @Test fun nasConnection() {

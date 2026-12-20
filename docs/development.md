@@ -35,7 +35,7 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 
 ## Unit tests
 
-`app/src/test/` holds JVM unit tests (JUnit 4). They cover pure logic that needs no Android runtime:
+`app/src/test/` holds JVM unit tests (JUnit 4). Apart from the screenshot tests in `screenshot/` (below), they cover pure logic that needs no Android runtime:
 
 - Player calculations (seek distance, repeat steps, time format, angle conversion, lens vertical position): `player/PlayerMath.kt`.
 - Resolution tags in file names and variant priority: `source/VariantNames.kt`.
@@ -52,6 +52,7 @@ with demo data in English and Traditional Chinese, on the JVM with Robolectric n
 - CI runs them with `-Proborazzi.test.record=true` and uploads the PNGs as the artifact `screenshots`. Download it to check layouts before testing on a device.
 - `docs/screenshots/` holds the images the READMEs show. After a UI change, copy the matching files from the latest `screenshots` artifact there.
 - They only record; they do not fail when a screen looks different.
+- Running them locally needs JDK 21 (Robolectric runs API 37 on Java 21 or later). The first run downloads Robolectric's android-all jar (several hundred MB) into `~/.m2`.
 - VR playback (OpenGL, sensors, hardware decoding) and real NAS connections cannot be rendered here and must be verified on a device.
 
 ## Version numbers

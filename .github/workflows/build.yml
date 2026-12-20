@@ -122,8 +122,6 @@ jobs:
           -PappVersionName=${{ steps.version.outputs.name }}
           -PappVersionCode=${{ steps.version.outputs.code }}
 
-      # Without the fixed key (e.g. Dependabot PRs cannot access repo secrets), use a different name:
-      # Release only accepts VR180Player; an APK with a different signature that cannot be installed over the existing one must not be published.
       # Screenshot tests (Roborazzi) record PNGs of the phone screens; used for layout checks and the README
       - name: Upload screenshots
         if: always()
@@ -133,6 +131,8 @@ jobs:
           path: app/build/outputs/roborazzi/*.png
           if-no-files-found: warn
 
+      # Without the fixed key (e.g. Dependabot PRs cannot access repo secrets), use a different name:
+      # Release only accepts VR180Player; an APK with a different signature that cannot be installed over the existing one must not be published.
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
