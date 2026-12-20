@@ -86,7 +86,7 @@
     <string name="player_fallback_variant">%1$s 無法硬解（%2$s），改播較低解析度</string>
     <string name="player_no_variant_decodable">這支手機無法硬體解碼這支影片的任何版本（%1$s）。請轉成較低解析度，例如 5.7K。</string>
     <string name="player_error_network">連不到 NAS（網路中斷或 NAS 關機）</string>
-    <string name="player_error_timeout">NAS 回應逾時，網路可能太慢或不穩</string>
+    <string name="player_error_timeout">NAS 沒有回應：可能在休眠或已關機，或網路太慢、不穩</string>
     <string name="player_error_not_found">找不到影片檔，可能已被移動或刪除</string>
     <string name="player_error_no_permission">沒有讀取這個檔案的權限</string>
     <string name="player_error_bad_file">影片檔損壞或格式不支援</string>

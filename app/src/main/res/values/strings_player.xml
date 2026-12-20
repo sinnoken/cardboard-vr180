@@ -86,7 +86,7 @@
     <string name="player_fallback_variant">%1$s can\'t be hardware-decoded (%2$s); switching to a lower resolution</string>
     <string name="player_no_variant_decodable">This phone can\'t hardware-decode any version of this video (%1$s). Convert it to a lower resolution, such as 5.7K.</string>
     <string name="player_error_network">Can\'t reach the NAS (network down or NAS off)</string>
-    <string name="player_error_timeout">The NAS timed out; the network may be slow or unstable</string>
+    <string name="player_error_timeout">The NAS didn\'t respond: it may be asleep or off, or the network is slow or unstable</string>
     <string name="player_error_not_found">Video file not found; it may have been moved or deleted</string>
     <string name="player_error_no_permission">No permission to read this file</string>
     <string name="player_error_bad_file">The video file is damaged or its format is unsupported</string>
