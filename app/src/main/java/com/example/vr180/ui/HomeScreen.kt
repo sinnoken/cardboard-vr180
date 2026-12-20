@@ -129,7 +129,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
         profiles.forEach { p ->
             val target = NasTarget(p)
             SourceRow(
-                icon = "🖧",
+                icon = "🗄️",   // U+1F5A7 (network) is not in Android's emoji font and rendered as a box
                 title = p.label,
                 detail = when {
                     busyId == p.id -> stringResource(R.string.ui_home_connecting)

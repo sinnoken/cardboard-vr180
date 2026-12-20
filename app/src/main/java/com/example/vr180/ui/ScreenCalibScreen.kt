@@ -72,13 +72,14 @@ fun ScreenCalibScreen(store: ProfileStore) {
         Text(stringResource(R.string.ui_calib_value, pxPerMm, systemPxPerMm),
             style = MaterialTheme.typography.bodySmall)
         Slider(state = scaleState, onValueChange = { scaleState.value = it; saved = false })
+        // Save gets its own row: with the English labels the three buttons do not fit on one row
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { scaleState.value -= 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_smaller)) }
             OutlinedButton(onClick = { scaleState.value += 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_larger)) }
-            Button(onClick = {
-                store.saveDevice(store.loadDevice().copy(pxPerMm = pxPerMm))
-                saved = true
-            }) { Text(stringResource(if (saved) R.string.ui_saved else R.string.ui_save)) }
         }
+        Button(onClick = {
+            store.saveDevice(store.loadDevice().copy(pxPerMm = pxPerMm))
+            saved = true
+        }) { Text(stringResource(if (saved) R.string.ui_saved else R.string.ui_save)) }
     }
 }
