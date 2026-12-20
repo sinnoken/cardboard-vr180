@@ -28,7 +28,7 @@ import com.example.vr180.data.ProfileStore
 import com.example.vr180.input.ControllerChoice
 import com.example.vr180.input.InputLog
 
-/** 控制器按鍵測試：選按鍵配置，並顯示控制器實際送出的訊號與 App 會把它當成什麼動作。 */
+/** Controller key test: pick a key profile and show the signals the controller actually sends and the action the app maps them to. */
 @Composable
 fun KeyTestScreen(store: ProfileStore) {
     var choice by remember { mutableStateOf(store.loadControllerChoice()) }

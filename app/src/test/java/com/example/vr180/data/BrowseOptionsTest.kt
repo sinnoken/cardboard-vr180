@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** browse.json 是已部署的資料格式（docs/data-formats.md）。 */
+/** browse.json is a deployed data format (docs/data-formats.md). */
 class BrowseOptionsTest {
     @Test fun roundTrips() {
         val o = BrowseOptions(BrowseSort.DATE, descending = false, hideSmall = false, flatFolders = listOf("a", "b"),
@@ -20,7 +20,7 @@ class BrowseOptionsTest {
     @Test fun typeFilterKeepsUnknownVideos() {
         val vr = ProfileStore.TypeFilter.VR
         val flat = ProfileStore.TypeFilter.FLAT
-        assertTrue(vr.accepts(null) && flat.accepts(null))                     // 還不知道類型：兩邊都顯示
+        assertTrue(vr.accepts(null) && flat.accepts(null))                     // Type unknown: shown in both
         assertTrue(vr.accepts(VideoLayout.VR180) && !vr.accepts(VideoLayout.FLAT))
         assertTrue(flat.accepts(VideoLayout.FLAT) && flat.accepts(VideoLayout.FLAT_SBS) && !flat.accepts(VideoLayout.VR180))
         assertTrue(ProfileStore.TypeFilter.ALL.accepts(VideoLayout.FLAT))

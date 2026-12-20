@@ -40,10 +40,10 @@ class BrowserListingTest {
         )
         assertEquals(listOf("other", "trip"), rows.map { it.base })
         val trip = rows[1]
-        // 原檔最先，其餘解析度高→低
+        // Original file first, the rest from highest to lowest resolution
         assertEquals(listOf(ORIGINAL_LABEL, "8K", "4K"), trip.variants.map { it.first })
         assertEquals(listOf("trip.mp4", "trip_8K.mkv", "trip_4K.mp4"), trip.variants.map { it.second.name })
-        // 大小與日期取各版本的最大值
+        // Size and date take the maximum across versions
         assertEquals(300L, trip.size)
         assertEquals(30L, trip.modifiedMs)
     }
@@ -53,7 +53,7 @@ class BrowserListingTest {
             listOf(video("trip.mp4", dir = "a", path = "Beta"), video("trip.mp4", dir = "b", path = "alpha")),
             BrowseSort.NAME, descending = false,
         )
-        // 同名時依資料夾路徑排序（不分大小寫）
+        // Same names sorted by folder path (case-insensitive)
         assertEquals(listOf("alpha", "Beta"), rows.map { it.dirPath })
         assertEquals(listOf("b", "a"), rows.map { it.dirId })
         assertTrue(rows.all { it.variants.size == 1 })
@@ -123,7 +123,7 @@ class BrowserListingTest {
         assertFalse(isVideo(FsEntry("clips.mp4", isDir = true, id = "clips.mp4")))
     }
 
-    /** 假的來源：dirs 沒有的資料夾 list() 會丟 IOException。 */
+    /** Fake source: list() throws IOException for folders not in dirs. */
     private class FakeSource(private val dirs: Map<String, List<FsEntry>>) : FileSource {
         val listed = ArrayList<String>()
         override val label = "fake"
@@ -140,7 +140,7 @@ class BrowserListingTest {
     private fun file(id: String) = FsEntry(id.substringAfterLast('/'), isDir = false, id = id)
     private fun dir(id: String) = FsEntry(id.substringAfterLast('/'), isDir = true, id = id)
 
-    // root → A → A/B → A/B/C → A/B/C/D；Bad 讀不到
+    // root → A → A/B → A/B/C → A/B/C/D; Bad is unreadable
     private val tree = FakeSource(
         mapOf(
             "root" to listOf(dir("A"), dir("Bad"), file("top.mp4"), file("note.txt")),
@@ -170,7 +170,7 @@ class BrowserListingTest {
         assertEquals(listOf("root", "A", "A/B", "A/B/C"), result.videos.map { it.dirId })
         assertEquals(1, result.skippedDirs)
         assertEquals(listOf(1, 2, 3, 4), progress)
-        // 第 4 層（MAX_DEPTH = 3 之外）不讀
+        // Level 4 (beyond MAX_DEPTH = 3) is not read
         assertEquals(listOf("root", "A", "Bad", "A/B", "A/B/C"), tree.listed)
     }
 
@@ -194,7 +194,7 @@ class BrowserListingTest {
         assertEquals("0 MB", formatSize(0))
         assertEquals("50 MB", formatSize(SMALL_BYTES))
         assertEquals("1023 MB", formatSize(1023L shl 20))
-        // 1 GiB 起改用 GB；小數點依系統語系，所以用同樣的格式比對
+        // From 1 GiB up, GB is used; the decimal separator depends on the system locale, so compare with the same formatting
         assertEquals("%.1f GB".format(1.5), formatSize(3L shl 29))
         assertNull(formatDate(0))
         assertNull(formatDate(-1))

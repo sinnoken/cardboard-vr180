@@ -1,13 +1,13 @@
 #!/bin/bash
-# 用法：tools/make_test_video.sh [輸出檔名]（預設 vr180_test_4K.mp4）。需要 ffmpeg 與 DejaVu 字型（Ubuntu：apt install ffmpeg fonts-dejavu-core）。
-# 產生 VR180 等距投影左右並排測試片：每眼 1920x1920 = 180°x180°，總共 3840x1920，10 秒。
-# 每 30° 一條格線（320px）。畫面中心 = 正前方，左右邊緣 = ±90°，上下邊緣 = 天頂 / 腳下。
+# Usage: tools/make_test_video.sh [output filename] (default vr180_test_4K.mp4). Requires ffmpeg and the DejaVu font (Ubuntu: apt install ffmpeg fonts-dejavu-core).
+# Generates a VR180 equirectangular side-by-side test clip: each eye 1920x1920 = 180°x180°, 3840x1920 total, 10 seconds.
+# One grid line every 30° (320px). Frame center = straight ahead, left/right edges = ±90°, top/bottom edges = zenith / nadir.
 set -e
 OUT=${1:-vr180_test_4K.mp4}
 F=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 t() { echo "drawtext=fontfile=$F:text='$1':fontsize=$2:fontcolor=white:x=$3:y=$4:box=1:boxcolor=black@0.5:boxborderw=12"; }
 
-eye() { # $1 = L 或 R，$2 = 底色
+eye() { # $1 = L or R, $2 = background color
   echo "color=c=$2:s=1920x1920:r=30:d=10,format=yuv420p,\
 drawgrid=w=320:h=320:t=3:c=white@0.6,\
 drawbox=x=955:y=0:w=10:h=1920:c=yellow:t=fill,\

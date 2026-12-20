@@ -1,13 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.android.application)   // AGP 9：Kotlin 已內建，不再套用 kotlin-android
+    alias(libs.plugins.android.application)   // AGP 9: Kotlin is built in, so kotlin-android is no longer applied
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.example.vr180"
-    // Compose BOM 2026.12 起要用 API 37.1 編譯（寫法見 Android 16 QPR2 的 SDK 設定頁）
+    // Compose BOM 2026.12 and later compile against API 37.1 (see the Android 16 QPR2 SDK setup page for the syntax)
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -16,9 +16,9 @@ android {
 
     defaultConfig {
         applicationId = "com.example.vr180"
-        minSdk = 31          // Android 12+；能硬解 8K 的手機都在這之上
+        minSdk = 31          // Android 12+; phones that can hardware-decode 8K are all above this
         targetSdk = 37
-        // CI 依 git tag 傳入（規則見 docs/development.md）；本機建置沒有傳就用開發版號
+        // CI passes this from the git tag (rules in docs/development.md); local builds without it use the development version number
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("appVersionName").orNull ?: "0.0.0-dev"
     }
@@ -26,7 +26,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // 跟以前發行的版本用同一把固定金鑰（CI 從 secret 還原到 ~/.android/debug.keystore），手機上可以直接覆蓋安裝
+            // Signed with the same fixed key as previously released versions (CI restores it from a secret to ~/.android/debug.keystore), so it installs over the existing app on the phone
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -37,7 +37,7 @@ android {
     }
     packaging {
         resources {
-            // smbj 依賴的 BouncyCastle 會帶進重複的 META-INF 檔案
+            // BouncyCastle, a dependency of smbj, brings in duplicate META-INF files
             excludes += setOf(
                 "META-INF/DEPENDENCIES",
                 "META-INF/INDEX.LIST",
@@ -45,7 +45,7 @@ android {
             )
         }
     }
-    // Media3 的 DataSource、解碼器選擇器屬於 @UnstableApi
+    // Media3's DataSource and decoder selector are @UnstableApi
     lint { disable += "UnsafeOptInUsageError" }
 }
 

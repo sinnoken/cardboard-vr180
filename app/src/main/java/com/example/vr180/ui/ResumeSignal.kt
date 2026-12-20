@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * 手機畫面回到前景的次數（MainActivity.onResume 加一）。從播放器回來時，
- * 清單據此重新讀取播放時記下的資料（例如影片類型），不必另外加 lifecycle-compose 相依。
+ * Number of times the phone screen returned to the foreground (incremented in MainActivity.onResume). When returning from the player,
+ * lists re-read data recorded during playback (e.g. video type) based on this, so no lifecycle-compose dependency is needed.
  */
 object ResumeSignal {
     var count by mutableIntStateOf(0)

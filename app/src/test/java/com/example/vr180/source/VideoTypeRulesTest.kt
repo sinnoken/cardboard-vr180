@@ -4,7 +4,7 @@ import com.example.vr180.model.VideoLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 影片類型自動判斷的規則（README「Video type and theater mode」）。 */
+/** Rules for automatic video type detection (README "Video type and theater mode"). */
 class VideoTypeRulesTest {
     private val flat = MediaInfo(1920, 1080, hasProjection = false)
     private val vrShape = MediaInfo(5760, 2880, hasProjection = false)
@@ -22,7 +22,7 @@ class VideoTypeRulesTest {
     }
 
     @Test fun neverDetects3d() {
-        // 3D 電影只能手動設定：檔名寫了 3D SBS 也不自動判斷成 3D
+        // 3D movies can only be set manually: a filename with 3D SBS is not auto-detected as 3D.
         assertEquals(null, VideoTypeRules.fromName("Movie.2024.3D.HSBS"))
         assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("Movie.2024.3D.HSBS", flat))
     }
@@ -32,7 +32,7 @@ class VideoTypeRulesTest {
         assertEquals(VideoLayout.VR180, VideoTypeRules.detect("trip vr 8k", flat))
         assertEquals(VideoLayout.VR180, VideoTypeRules.detect("untitled", vrShape))
         assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", flat))
-        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(1920, 960, false)))   // 2:1 但不到 4K
-        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(-1, -1, false)))     // 大小不明
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(1920, 960, false)))   // 2:1 but under 4K
+        assertEquals(VideoLayout.FLAT, VideoTypeRules.detect("untitled", MediaInfo(-1, -1, false)))     // size unknown
     }
 }

@@ -50,7 +50,7 @@ enum class Screen(@StringRes val titleRes: Int) {
     LENSES(R.string.ui_screen_lenses),
     KEY_TEST(R.string.ui_screen_key_test);
 
-    /** 返回鍵回到哪一頁：設定裡的子頁回設定，其他回首頁。 */
+    /** Where Back returns: Settings sub-pages go back to Settings, others to Home. */
     val parent: Screen get() = when (this) {
         SCREEN_CALIB, GYRO, LENSES, KEY_TEST -> SETTINGS
         else -> HOME
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         ResumeSignal.count++
     }
 
-    // 按鍵測試頁開啟時：記錄所有控制器訊號並攔下來（系統返回鍵除外，否則手勢返回會失效）
+    // While the key test page is open, log and consume all controller signals (except system Back, which would break gesture back).
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!InputLog.active) return super.dispatchKeyEvent(event)
         InputLog.onKey(event)

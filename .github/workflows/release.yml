@@ -1,27 +1,27 @@
-# 發行：在 Actions 頁面選「Release」→「Run workflow」。
-# 版本號不填就從最新的 vX.Y.Z 自動加一（預設 patch）；說明不填就從上一版以來的 commit 整理（feat:、fix:、沒有前綴的）。
-# 不重新編譯：直接拿 Build APK 為同一個 commit 編好的 APK，改名後建 tag 與 GitHub Release。
-# 這個 commit 的建置沒有成功（失敗、還在跑、只改文件沒建置、沒有固定金鑰）就停止，不會發出去。規則見 docs/development.md。
+# Release: on the Actions page, choose "Release" → "Run workflow".
+# If the version is left blank, it is the latest vX.Y.Z plus one (default patch); if the notes are left blank, they are generated from the commits since the previous release (feat:, fix:, and unprefixed).
+# No rebuild: takes the APK that Build APK built for the same commit, renames it, then creates the tag and GitHub Release.
+# If this commit's build did not succeed (failed, still running, docs-only with no build, or no fixed key), stop and publish nothing. Rules in docs/development.md.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
       bump:
-        description: 版本號加哪一位（版本號空白時使用）
+        description: Which part of the version to bump (used when the version is blank)
         type: choice
         options: [patch, minor, major]
         default: patch
       version:
-        description: 指定版本號 X.Y.Z（空白則自動計算）
+        description: Specific version X.Y.Z (blank to compute automatically)
         required: false
         default: ''
       notes:
-        description: Release 說明（空白則從 commit 自動整理）
+        description: Release notes (blank to generate from commits)
         required: false
         default: ''
       prerelease:
-        description: 標成預先發行版（給還沒實機測過的測試版）
+        description: Mark as pre-release (for test builds not yet tested on a device)
         type: boolean
         default: false
 
@@ -34,17 +34,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write   # 建 tag 與 Release
-      actions: read     # 找建置紀錄、下載 APK
+      contents: write   # Create tag and Release
+      actions: read     # Find build records and download the APK
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # 要完整歷史與 tag 才能算版本號、整理說明
+          fetch-depth: 0   # Full history and tags are needed to compute the version and generate notes
 
-      - name: 決定版本號
+      - name: Determine version number
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -63,63 +63,63 @@ jobs:
             esac
           fi
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::版本號要是 X.Y.Z，收到：$v"; exit 1
+            echo "::error::Version must be X.Y.Z, got: $v"; exit 1
           fi
           if git rev-parse -q --verify "refs/tags/v$v" > /dev/null || gh release view "v$v" > /dev/null 2>&1; then
-            echo "::error::v$v 已經存在"; exit 1
+            echo "::error::v$v already exists"; exit 1
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "prev=$prev" >> "$GITHUB_OUTPUT"
-          echo "發行 v$v（上一版 ${prev:-無}）"
+          echo "Releasing v$v (previous: ${prev:-none})"
 
-      # 沒有固定金鑰的 APK 不能覆蓋安裝舊版，不發布
-      - name: 檢查簽章金鑰
+      # An APK without the fixed key cannot install over an older version, so do not publish it
+      - name: Check signing key
         env:
           HAS_KEY: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
         run: |
-          if [ "$HAS_KEY" != "true" ]; then echo "::error::缺少 DEBUG_KEYSTORE_BASE64，不發布"; exit 1; fi
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::DEBUG_KEYSTORE_BASE64 is missing; not publishing"; exit 1; fi
 
-      - name: 找這個 commit 的建置結果
+      - name: Find the build result for this commit
         id: build
         run: |
-          # 有上傳 APK 的那次才算（去重跳過的建置沒有 artifact）
+          # Only a run that uploaded an APK counts (dedup-skipped builds have no artifact)
           run_id=$(gh api "repos/$GH_REPO/actions/artifacts?name=VR180Player&per_page=100" \
             -q "[.artifacts[] | select(.workflow_run.head_sha == \"$GITHUB_SHA\" and .expired == false)][0].workflow_run.id // empty")
           if [ -z "$run_id" ]; then
-            echo "::error::$GITHUB_SHA 沒有可用的 APK：Build APK 還沒跑完、失敗、只改了文件，或沒有用固定金鑰簽章（例如 Dependabot 的建置）。可以在 Build APK 手動執行一次再發行"; exit 1
+            echo "::error::No usable APK for $GITHUB_SHA: Build APK has not finished, failed, only changed docs, or was not signed with the fixed key (e.g. Dependabot builds). Run Build APK manually once, then release again"; exit 1
           fi
           conclusion=$(gh run view "$run_id" --json conclusion -q .conclusion)
           if [ "$conclusion" != success ]; then
-            echo "::error::建置 $run_id 的結果是 $conclusion，不發布"; exit 1
+            echo "::error::Build $run_id concluded with $conclusion; not publishing"; exit 1
           fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-          echo "使用建置 $run_id 的 APK（commit $GITHUB_SHA）"
+          echo "Using the APK from build $run_id (commit $GITHUB_SHA)"
 
-      - name: 整理說明
+      - name: Generate notes
         env:
           NOTES: ${{ inputs.notes }}
           PREV: ${{ steps.version.outputs.prev }}
         run: |
           if [ -n "$NOTES" ]; then printf '%s\n' "$NOTES" > notes.md; exit 0; fi
           range=${PREV:+$PREV..}$GITHUB_SHA
-          section() {   # $1 標題，$2 commit 類型
+          section() {   # $1 heading, $2 commit type
             lines=$(git log --no-merges --format='%s' "$range" | grep -E "^$2(\(.+\))?!?: " | sed -E "s/^$2(\(.+\))?!?: /- /" || true)
             [ -n "$lines" ] && printf '## %s\n\n%s\n\n' "$1" "$lines"
             return 0
           }
-          # 沒有 Conventional Commits 前綴的 commit（例如協作者的）列在 Other，不會漏掉；有前綴的維護類型不列
+          # Commits without a Conventional Commits prefix (e.g. from collaborators) go under Other so none are missed; maintenance-type prefixes are not listed
           other=$(git log --no-merges --format='%s' "$range" | grep -vE '^[a-z]+(\(.+\))?!?: ' | sed 's/^/- /' || true)
           { section New feat; section Fixes fix; [ -n "$other" ] && printf '## Other\n\n%s\n\n' "$other"; true; } > notes.md
           [ -s notes.md ] || echo "Maintenance release." > notes.md
           [ -n "$PREV" ] && echo "Full changelog: https://github.com/$GH_REPO/compare/$PREV...v${{ steps.version.outputs.version }}" >> notes.md
           cat notes.md
 
-      - name: 下載 APK 並改名
+      - name: Download APK and rename
         run: |
           gh run download "${{ steps.build.outputs.run_id }}" -n VR180Player -D apk
           mv apk/app-release.apk "VR180Player-${{ steps.version.outputs.version }}.apk"
 
-      - name: 建立 Release
+      - name: Create Release
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ inputs.prerelease }}

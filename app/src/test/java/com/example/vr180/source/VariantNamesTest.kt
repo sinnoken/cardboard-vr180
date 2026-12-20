@@ -14,8 +14,8 @@ class VariantNamesTest {
 
     @Test fun untaggedNamesAreOriginals() {
         assertEquals("trip" to ORIGINAL_LABEL, parseVariant("trip"))
-        assertEquals("trip_8K_cut" to ORIGINAL_LABEL, parseVariant("trip_8K_cut"))   // 標記要在結尾
-        assertEquals("trip8K" to ORIGINAL_LABEL, parseVariant("trip8K"))             // 要有分隔符
+        assertEquals("trip_8K_cut" to ORIGINAL_LABEL, parseVariant("trip_8K_cut"))   // the marker must be at the end
+        assertEquals("trip8K" to ORIGINAL_LABEL, parseVariant("trip8K"))             // needs a separator
     }
 
     @Test fun originalPlaysFirstThenHighToLow() {

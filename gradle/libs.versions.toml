@@ -1,13 +1,13 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"            # 只用於 Compose 編譯器外掛；AGP 9 內建 Kotlin 支援
+kotlin = "2.5.0"            # only for the Compose compiler plugin; AGP 9 has built-in Kotlin support
 composeBom = "2026.12.00"
 activity = "1.13.0"
 coreKtx = "1.19.1"
 media3 = "1.11.0"
 smbj = "0.15.0"
 junit = "4.13.2"
-orgJson = "20260814"   # 只用於 JVM 單元測試：android.jar 裡的 org.json 是空殼
+orgJson = "20260814"   # only for JVM unit tests: the org.json in android.jar is a stub
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

@@ -10,8 +10,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /**
- * 把 NAS／檔案讀取的例外轉成看得懂的說明（依 context 的語言）。
- * smbj 的錯誤訊息會帶 NT 狀態碼名稱（例如 STATUS_LOGON_FAILURE），用字串比對即可，不依賴類別細節。
+ * Turns NAS / file read exceptions into readable messages (in the language of the context).
+ * smbj error messages include the NT status code name (e.g. STATUS_LOGON_FAILURE); matching on the string avoids depending on exception classes.
  */
 internal fun friendlyError(context: Context, t: Throwable): String {
     val chain = generateSequence(t) { it.cause }.take(8).toList()

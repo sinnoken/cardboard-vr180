@@ -1,11 +1,11 @@
-# 在 GitHub 雲端編譯 APK：每次推送分支都會自動執行，也可以在 Actions 頁面手動按「Run workflow」。
-# 發行不在這裡：Release workflow（release.yml）直接拿這裡編好的 APK，不重新編譯。
-# 只改文件（docs/、*.md）不建置；同一個 commit 已有更早的建置成功就跳過（還在跑就等它結束；手動執行除外）。
+# Builds the APK on GitHub: runs on every branch push, and can also be started manually with "Run workflow" on the Actions page.
+# Releasing is not done here: the Release workflow (release.yml) takes the APK built here and does not rebuild it.
+# Docs-only changes (docs/, *.md) are not built; if an earlier build of the same commit already succeeded, skip it (if it is still running, wait for it to finish; manual runs excepted).
 name: Build APK
 
 on:
   push:
-    # 只建置分支：tag 由 Release workflow 建立，那個 commit 已經建置過
+    # Only build branches: tags are created by the Release workflow, and that commit was already built
     branches: ['**']
     paths-ignore: ['docs/**', '**.md']
   pull_request:
@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  # 去重：同一個 commit 已經有更早的一次建置成功，就不再建置（例如分支推送後緊接著的 PR）。
-  # 更早的還在跑就等它結束再決定：失敗了自己建置，PR 才不會在建置失敗時顯示通過。
-  # 只看更早的，兩個同時推的建置才不會互相等待。手動執行一律建置。
+  # Dedup: if the same commit already has an earlier successful build, do not build again (e.g. a PR right after a branch push).
+  # If an earlier build is still running, wait for it to finish before deciding: if it failed, build here, so a PR does not show as passing when the build failed.
+  # Only consider earlier builds, so two simultaneous pushes do not wait on each other. Manual runs always build.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -24,24 +24,24 @@ jobs:
     outputs:
       skip: ${{ steps.dup.outputs.skip }}
     steps:
-      - name: 檢查這個 commit 是否已建置過
+      - name: Check whether this commit was already built
         id: dup
         env:
           GH_TOKEN: ${{ github.token }}
-          # PR 的 GITHUB_SHA 是 GitHub 產生的合併 commit，要用 PR 分支上的 commit 才比得到同一個分支推送的建置
+          # A PR's GITHUB_SHA is GitHub's merge commit; use the commit on the PR branch so it matches the build from the branch push.
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           skip=false
           if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             runs="repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$SHA&per_page=50"
             earlier="[.workflow_runs[] | select(.id < $GITHUB_RUN_ID)"
-            # 最多等 35 分鐘（建置本身的上限是 30 分鐘）
+            # Wait at most 35 minutes (the build itself is capped at 30 minutes)
             for _ in $(seq 1 70); do
               ok=$(gh api "$runs" -q "$earlier | select(.conclusion == \"success\")] | length" || echo 0)
-              if [ "$ok" -gt 0 ]; then skip=true; echo "這個 commit 已有更早的建置成功，跳過"; break; fi
+              if [ "$ok" -gt 0 ]; then skip=true; echo "An earlier build of this commit already succeeded; skipping"; break; fi
               running=$(gh api "$runs" -q "$earlier | select(.status != \"completed\")] | length" || echo 0)
               [ "$running" -gt 0 ] || break
-              echo "更早的建置還在跑，等它結束"; sleep 30
+              echo "An earlier build is still running; waiting for it to finish"; sleep 30
             done
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
@@ -57,24 +57,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # 要完整歷史與 tag 才算得出版本號
+          fetch-depth: 0   # Full history and tags are needed to compute the version number
 
-      - name: 安裝 JDK 21
+      - name: Install JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: 安裝 Android SDK（並接受授權，缺少的平台由 Gradle 自動下載）
+      - name: Install Android SDK (accepts licenses; missing platforms are downloaded by Gradle)
         uses: android-actions/setup-android@v4
 
-      - name: 安裝 Gradle 9.9.4（含快取）
+      - name: Install Gradle 9.9.4 (with cache)
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.9.4'
 
-      # 著色器在 App 執行時才編譯，Gradle 建置抓不到語法錯誤：這裡先用 Khronos 的 glslang 驗證
-      - name: 驗證著色器（glslang）
+      # Shaders compile only when the app runs, so Gradle builds do not catch syntax errors: validate them here first with Khronos's glslang
+      - name: Validate shaders (glslang)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq glslang-tools > /dev/null
           python3 - <<'EOF'
@@ -87,8 +87,8 @@ jobs:
           glslangValidator /tmp/shader.vert
           glslangValidator /tmp/shader.frag
 
-      # 版本號由最近的 vX.Y.Z tag 與之後的 commit 數算出，規則見 docs/development.md
-      - name: 計算版本號
+      # The version number is computed from the latest vX.Y.Z tag and the commits after it; rules in docs/development.md
+      - name: Compute version number
         id: version
         run: |
           d=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --long 2>/dev/null || true)
@@ -104,11 +104,11 @@ jobs:
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "版本 $name（versionCode $code）"
+          echo "Version $name (versionCode $code)"
 
-      # 選用：固定簽章金鑰。沒設定時每次編譯會用不同的除錯金鑰，
-      # 手機上要先移除舊版才能安裝新版。設定方式見 README。
-      - name: 還原固定的除錯金鑰
+      # Optional: fixed signing key. Without it, each build uses a different debug key,
+      # so the old version must be removed on the phone before a new one can be installed. Setup is in the README.
+      - name: Restore the fixed debug key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         if: env.DEBUG_KEYSTORE_BASE64 != ''
@@ -116,15 +116,15 @@ jobs:
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
 
-      - name: 單元測試、編譯 APK（release 建置，用固定金鑰簽章）
+      - name: Unit tests, build APK (release build, signed with the fixed key)
         run: >
           gradle testDebugUnitTest assembleRelease --stacktrace
           -PappVersionName=${{ steps.version.outputs.name }}
           -PappVersionCode=${{ steps.version.outputs.code }}
 
-      # 沒有固定金鑰（例如 Dependabot 的 PR 拿不到 repo secret）時換一個名字：
-      # Release 只認 VR180Player，簽章不同、不能覆蓋安裝的 APK 不會被發出去
-      - name: 上傳 APK
+      # Without the fixed key (e.g. Dependabot PRs cannot access repo secrets), use a different name:
+      # Release only accepts VR180Player; an APK with a different signature that cannot be installed over the existing one must not be published.
+      - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' && 'VR180Player' || 'VR180Player-random-key' }}

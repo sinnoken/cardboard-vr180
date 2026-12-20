@@ -27,7 +27,7 @@ import com.example.vr180.data.ProfileStore
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.displayName
 
-/** 設定：都是選用的，不做也能直接看片。 */
+/** Settings: all optional; you can watch videos without configuring them. */
 @Composable
 fun SettingsScreen(store: ProfileStore, navigate: (Screen) -> Unit) {
     val context = LocalContext.current
@@ -43,7 +43,7 @@ fun SettingsScreen(store: ProfileStore, navigate: (Screen) -> Unit) {
             if (device.pxPerMm > 0f) stringResource(R.string.ui_home_calib_done, device.pxPerMm)
             else stringResource(R.string.ui_home_calib_none),
         ) { navigate(Screen.SCREEN_CALIB) }
-        // 漂移的預設值是 0；實際量測幾乎不可能剛好是 0.0，所以 0 就代表還沒檢測過
+        // Drift defaults to 0; a real measurement is practically never exactly 0.0, so 0 means not measured yet.
         val drift = if (device.yawDriftDegPerSec == 0f) stringResource(R.string.ui_home_drift_none)
             else stringResource(R.string.ui_home_drift, device.yawDriftDegPerSec * 60f)
         SetupCard(stringResource(R.string.ui_home_gyro_title),
@@ -72,7 +72,7 @@ fun SettingsScreen(store: ProfileStore, navigate: (Screen) -> Unit) {
 private fun SetupCard(
     title: String,
     detail: String,
-    buttonText: String? = null,              // null = 「開啟」
+    buttonText: String? = null,              // null = the default "Open" label
     secondaryText: String? = null,
     onSecondary: () -> Unit = {},
     onClick: () -> Unit,

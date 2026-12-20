@@ -2,15 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      網路權限只用於以 SMB 連線到使用者設定的 NAS；App 不依賴任何網際網路服務。
-      - INTERNET：Android 上任何網路連線（包括區網的 SMB）都需要它。
-      - ACCESS_LOCAL_NETWORK：Android 17 起存取區網必須取得此權限（執行時詢問）。
+      Network permissions are used only to connect over SMB to the NAS the user configures; the app does not depend on any internet service.
+      - INTERNET: Any network connection on Android, including LAN SMB, needs this.
+      - ACCESS_LOCAL_NETWORK: From Android 17, accessing the local network requires this permission (asked at runtime).
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- 「搜尋區網」找 NAS 時暫時接收 mDNS 多播（一般權限，不會詢問使用者） -->
+    <!-- Temporarily receive mDNS multicast while searching for the NAS on the LAN (normal permission, no user prompt) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- 藍芽控制器以系統 HID 輸入裝置運作，不需要藍芽權限；配對在系統設定完成 -->
+    <!-- Bluetooth controllers work as system HID input devices and need no Bluetooth permission; pairing is done in system settings. -->
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="true" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />

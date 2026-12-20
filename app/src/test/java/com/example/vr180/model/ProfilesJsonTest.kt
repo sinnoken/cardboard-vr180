@@ -4,7 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 這些 JSON 是已經部署的資料格式（docs/data-formats.md）：來回轉換要一致，缺欄位要回到預設值。 */
+/** This JSON is a deployed data format (docs/data-formats.md): round-trip conversion must be consistent, and missing fields must fall back to defaults. */
 class ProfilesJsonTest {
     @Test fun lensRoundTrips() {
         val l = LensProfile.cardboardDefault().copy(id = "mine", name = "我的眼鏡", k1 = 0.33f, tiltDeg = -1.2f)
@@ -20,7 +20,7 @@ class ProfilesJsonTest {
     @Test fun videoLayoutRoundTripsAndToleratesUnknownValues() {
         val s = SceneCalib(yawDeg = 3f, layout = VideoLayout.FLAT_SBS)
         assertEquals(s, SceneCalib.fromJson(JSONObject(s.toJson().toString())))
-        assertEquals(VideoLayout.AUTO, SceneCalib.fromJson(JSONObject()).layout)        // 舊檔沒有這個欄位
+        assertEquals(VideoLayout.AUTO, SceneCalib.fromJson(JSONObject()).layout)        // old files lack this field
         assertEquals(VideoLayout.AUTO, SceneCalib.fromJson(JSONObject().put("layout", "DOME")).layout)
     }
 
@@ -32,8 +32,8 @@ class ProfilesJsonTest {
     @Test fun videoLayoutCyclesAndResolves() {
         assertEquals(listOf(VideoLayout.VR180, VideoLayout.FLAT, VideoLayout.FLAT_SBS, VideoLayout.AUTO),
             VideoLayout.entries.map { it.next() })
-        assertEquals(VideoLayout.FLAT, VideoLayout.AUTO.effective(VideoLayout.FLAT))      // 自動：用判斷結果
-        assertEquals(VideoLayout.VR180, VideoLayout.VR180.effective(VideoLayout.FLAT))    // 手動優先
+        assertEquals(VideoLayout.FLAT, VideoLayout.AUTO.effective(VideoLayout.FLAT))      // auto: use the detected result
+        assertEquals(VideoLayout.VR180, VideoLayout.VR180.effective(VideoLayout.FLAT))    // manual takes precedence
         assertEquals(listOf(false, false, true, true), VideoLayout.entries.map { it.isTheater })
     }
 

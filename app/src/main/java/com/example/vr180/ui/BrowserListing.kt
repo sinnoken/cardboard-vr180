@@ -15,19 +15,19 @@ import java.time.ZoneId
 
 internal val VIDEO_EXT = setOf("mp4", "mkv", "mov", "m4v", "ts", "webm")
 
-/** 「包含子資料夾」往下最多幾層：NAS 每層都要一次網路請求，太深會很慢。 */
+/** Max depth for "include subfolders": each level is a network request to the NAS, so deep trees are slow. */
 internal const val MAX_DEPTH = 3
 
-/** 「隱藏小檔」的門檻：VR180 正片幾乎都大於這個大小，小檔多半是預覽或片段。 */
+/** Threshold for "hide small files": VR180 main videos are almost always larger; small files are usually previews or clips. */
 internal const val SMALL_BYTES = 50L * 1024 * 1024
 
-/** 掃到的一個影片檔，以及它所在的資料夾。dirPath 是相對於目前位置的路徑，空字串代表就在這一層。 */
+/** A scanned video file and its folder. dirPath is relative to the current location; empty means this level. */
 internal class Found(val entry: FsEntry, val dirId: String, val dirPath: String)
 
 internal sealed class ListRow {
     data class Dir(val entry: FsEntry) : ListRow()
 
-    /** variants：(標籤, 檔案)，解析度高→低。 */
+    /** variants: (label, file), highest to lowest resolution. */
     data class Video(
         val base: String,
         val dirId: String,
@@ -39,12 +39,12 @@ internal sealed class ListRow {
     }
 }
 
-/** 掃描結果（還沒排序、還沒過濾）：排序與「隱藏小檔」在記憶體裡套用，改選項不必重新掃 NAS。 */
+/** Scan result (unsorted, unfiltered): sorting and "hide small files" are applied in memory, so changing options does not rescan the NAS. */
 internal class Scan(val dirs: List<FsEntry>, val videos: List<Found>, val skippedDirs: Int)
 
 internal class Listing(val rows: List<ListRow>, val skippedDirs: Int)
 
-/** typeOf：每支影片目前知道的類型（還不知道回傳 null），用來套用類型篩選。 */
+/** typeOf: the type known so far for each video (null if unknown), used for the type filter. */
 internal fun Scan.toListing(opt: BrowseOptions, typeOf: (ListRow.Video) -> VideoTypeEntry?): Listing {
     val shown = if (opt.hideSmall) videos.filter { it.entry.size !in 0 until SMALL_BYTES } else videos
     val dirRows = dirs.sortedBy { it.name.lowercase() }.map { ListRow.Dir(it) }
@@ -54,7 +54,7 @@ internal fun Scan.toListing(opt: BrowseOptions, typeOf: (ListRow.Video) -> Video
 
 internal fun isVideo(e: FsEntry) = !e.isDir && e.name.substringAfterLast('.', "").lowercase() in VIDEO_EXT
 
-/** 列出目前資料夾；包含子資料夾時往下掃 MAX_DEPTH 層，讀不到的子資料夾略過並計數。 */
+/** Lists the current folder; with subfolders included, scans down MAX_DEPTH levels, skipping and counting unreadable subfolders. */
 internal fun CoroutineScope.scan(
     source: FileSource, dirId: String, includeSubfolders: Boolean, onProgress: (Int) -> Unit,
 ): Scan {
@@ -62,12 +62,12 @@ internal fun CoroutineScope.scan(
     val dirs = ArrayList<FsEntry>()
     var skipped = 0
     var scanned = 0
-    val queue = ArrayDeque<Triple<String, String, Int>>()   // (資料夾 id, 相對路徑, 深度)
+    val queue = ArrayDeque<Triple<String, String, Int>>()   // (folder id, relative path, depth)
     queue.add(Triple(dirId, "", 0))
     while (queue.isNotEmpty()) {
         ensureActive()
         val (id, path, depth) = queue.removeFirst()
-        // 目前這一層讀不到要報錯；子資料夾讀不到（權限、斷線）就略過，不讓整份清單失敗
+        // Failing to read the current level is an error; an unreadable subfolder (permission, disconnect) is skipped so the whole list does not fail.
         val entries = if (depth == 0) source.list(id) else runCatching { source.list(id) }.getOrNull()
         if (entries == null) { skipped++; continue }
         ensureActive()
@@ -91,7 +91,7 @@ internal fun group(found: List<Found>, sort: BrowseSort, descending: Boolean): L
             val (base, label) = parseVariant(f.entry.name.substringBeforeLast('.'))
             Triple(base, label, f)
         }
-        // 不同資料夾的同名影片是不同影片
+        // Same-named videos in different folders are different videos.
         .groupBy { (base, _, f) -> f.dirId to base }
         .map { (key, list) ->
             val f = list.first().third

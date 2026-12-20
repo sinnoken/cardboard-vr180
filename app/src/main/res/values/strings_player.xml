@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VR 播放端（PlayerActivity）的介面文字：英文，預設語言 -->
+<!-- UI text for the VR player (PlayerActivity): English, the default language -->
 <resources>
     <string name="player_app_title">VR180 Player</string>
     <string name="player_back">Back</string>

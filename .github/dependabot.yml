@@ -1,6 +1,6 @@
-# Dependabot：每週檢查一次 Gradle 相依套件（gradle/libs.versions.toml）與 GitHub Actions 的新版，
-# 有新版就開 PR，由 Build APK 驗證。小版本合併成一個 PR，大版本各自一個，合併前看過 changelog。
-# CI 用的 Gradle 版本寫在 build.yml 的 setup-gradle，不在這裡更新。
+# Dependabot: checks Gradle dependencies (gradle/libs.versions.toml) and GitHub Actions for new versions weekly,
+# opening a PR for each new version, verified by Build APK. Minor updates are grouped into one PR; each major update gets its own PR, reviewed against its changelog before merging.
+# The Gradle version CI uses is set in build.yml's setup-gradle step, not updated here.
 version: 2
 updates:
   - package-ecosystem: gradle

@@ -31,13 +31,13 @@ import androidx.compose.ui.unit.dp
 import com.example.vr180.R
 import com.example.vr180.data.ProfileStore
 
-/** 信用卡／悠遊卡等 ID-1 卡片的國際標準尺寸（ISO/IEC 7810）。 */
-private const val CARD_W_MM = 53.98f   // 直放：短邊在左右
+/** International standard size of ID-1 cards such as credit and transit cards (ISO/IEC 7810). */
+private const val CARD_W_MM = 53.98f   // Portrait: short edge left/right
 private const val CARD_H_MM = 85.60f
 
 /**
- * 螢幕實際尺寸校正。手機回報的 DPI 常常不準，而眼距、鏡片位置都以毫米換算成像素，
- * 所以用一張實體卡片貼在螢幕上比對，直接量出「每毫米幾個像素」。
+ * Screen size calibration. The DPI the phone reports is often inaccurate, while eye distance and lens position are converted to pixels from millimeters,
+ * so a physical card is held against the screen to measure pixels per millimeter directly.
  */
 @Composable
 fun ScreenCalibScreen(store: ProfileStore) {
@@ -59,7 +59,7 @@ fun ScreenCalibScreen(store: ProfileStore) {
                 val h = CARD_H_MM * pxPerMm
                 val tl = Offset((size.width - w) / 2f, (size.height - h) / 2f)
                 drawRoundRect(accent, tl, Size(w, h), CornerRadius(3.18f * pxPerMm), style = Stroke(2f))
-                // 十字中線方便對準
+                // Crosshair center lines for alignment
                 drawLine(accent.copy(alpha = 0.4f), Offset(size.width / 2, tl.y), Offset(size.width / 2, tl.y + h))
                 drawLine(accent.copy(alpha = 0.4f), Offset(tl.x, size.height / 2), Offset(tl.x + w, size.height / 2))
             }

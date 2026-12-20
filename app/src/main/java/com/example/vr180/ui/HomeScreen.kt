@@ -48,7 +48,7 @@ private data class NasTarget(val profile: SmbProfile, val path: String = "") {
     val key get() = profile.id to path
 }
 
-/** 首頁：影片來源清單（NAS 連線與本機資料夾），點一下就開。editNas(null) 是新增。 */
+/** Home: list of video sources (NAS connections and local folders); tap to open. editNas(null) adds a new one. */
 @Composable
 fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (FileSource) -> Unit) {
     val context = LocalContext.current
@@ -97,7 +97,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             val cr = context.contentResolver
-            // 盡量取得讀寫權限（寫入場景校正檔用）；唯讀的位置就只拿讀取權限
+            // Request read-write access when possible (needed to write scene calibration files); read-only locations get read access only.
             runCatching {
                 cr.takePersistableUriPermission(uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -194,7 +194,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
     }
 }
 
-/** 來源清單的一列：點一下開啟，長按叫出 menu。 */
+/** One row of the source list: tap to open, long-press for the menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SourceRow(

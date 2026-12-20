@@ -39,10 +39,10 @@ import com.example.vr180.smb.SmbDiscovery
 import kotlinx.coroutines.delay
 import java.util.UUID
 
-/** 搜尋區網最多等幾秒：mDNS 回應通常一兩秒內就到。 */
+/** Maximum seconds to wait for a LAN search: mDNS replies usually arrive within a second or two. */
 private const val SEARCH_MS = 8_000L
 
-/** 新增或修改一組 NAS 連線。profileId 為 null 是新增。 */
+/** Add or edit one NAS connection. A null profileId means add. */
 @Composable
 fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
     val context = LocalContext.current
@@ -58,7 +58,7 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val found = remember { mutableStateListOf<SmbDiscovery.Found>() }
 
-    // 搜尋只在這段期間進行：時間到、離開畫面都會停止
+    // Search runs only during this period: it stops when the time is up or the screen is left.
     if (searching) {
         DisposableEffect(Unit) {
             val d = SmbDiscovery(context) { found += it }
@@ -82,7 +82,7 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
         val p = SmbProfile(
             id = existing?.id ?: UUID.randomUUID().toString(),
             name = name.trim(),
-            // 網域沒有輸入欄：保留手動寫進檔案的值
+            // There is no domain input field: keep the value written to the file manually.
             conn = SmbConnection(host.trim(), share.trim(), user, pass, existing?.conn?.domain.orEmpty()),
             bookmarks = list.firstOrNull { it.id == profileId }?.bookmarks.orEmpty(),
         )

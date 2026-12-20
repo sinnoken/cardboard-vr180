@@ -43,7 +43,7 @@ fun GyroTestScreen(store: ProfileStore) {
 
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
-        delay(1500)                                    // 給使用者把手離開手機的時間
+        delay(1500)                                    // Time for the user to take their hands off the phone
         meter.start()
         val steps = TEST_SECONDS * 10
         for (i in 1..steps) { delay(100); progress = i / steps.toFloat() }

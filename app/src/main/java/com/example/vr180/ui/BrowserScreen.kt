@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** 影片類型標記：自動判斷是外框淡色；手動設定是實心加 ✎。 */
+/** Video type badge: auto-detected is a muted outline; manually set is solid with ✎. */
 @Composable
 private fun TypeBadge(t: VideoTypeEntry) {
     val label = stringResource(
@@ -89,24 +89,24 @@ private fun TypeBadge(t: VideoTypeEntry) {
     }
 }
 
-/** NAS 與本機資料夾共用的瀏覽畫面。 */
+/** Browse screen shared by NAS and local folders. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BrowserScreen(source: FileSource, store: ProfileStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scenes = remember { SceneRepository(store, SidecarIo(context)) }
-    var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // 長按叫出「影片類型」選單的那一列
-    // 播放時記下的類型與手動設定的副本；從播放器回來（onResume）時重新讀
+    var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // The row whose long press opens the video type menu
+    // Copies of the type recorded during playback and of the manual setting; re-read when returning from the player (onResume).
     var types by remember { mutableStateOf<VideoTypes?>(null) }
     LaunchedEffect(ResumeSignal.count) { types = withContext(Dispatchers.IO) { store.loadVideoTypes() } }
 
-    /** 類型標記：手動 > 播放時的判斷 > 只看檔名；都沒有就 null（不標）。 */
+    /** Type badge: manual > detected during playback > filename only; null (no badge) if none. */
     fun typeOf(row: ListRow.Video): VideoTypeEntry? =
         types?.get(source.sidecar(row.dirId, row.base).key)
             ?: VideoTypeRules.fromName(row.base)?.let { VideoTypeEntry(it, manual = false) }
 
-    /** 只改這支影片的類型，其他校正照舊；讀寫影片旁的校正檔在背景執行。 */
+    /** Changes only this video's type; other calibrations stay as they are. Reads and writes the calibration file next to the video in the background. */
     fun setLayout(row: ListRow.Video, layout: VideoLayout) {
         val sidecar = source.sidecar(row.dirId, row.base)
         val label = context.getString(layout.labelRes)
@@ -124,7 +124,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
     }
     val smb = source as? SmbFileSource
     var bookmarks by remember(source) { mutableStateOf(smb?.profile?.bookmarks.orEmpty()) }
-    // 目前位置的堆疊：(顯示名稱, 資料夾 id)
+    // Stack of current locations: (display name, folder id)
     var stack by remember(source) { mutableStateOf(smb?.initialStack() ?: listOf("" to source.rootId)) }
     var opt by remember { mutableStateOf(store.loadBrowseOptions()) }
     var scanResult by remember { mutableStateOf(Scan(emptyList(), emptyList(), 0)) }
@@ -141,24 +141,24 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
 
     fun update(o: BrowseOptions) { opt = o; store.saveBrowseOptions(o) }
 
-    // 系統返回鍵／手勢：先退回上一層資料夾，到最上層才回首頁
+    // System Back / gesture: go up one folder first; only at the top level go Home.
     BackHandler(enabled = stack.size > 1) { stack = stack.dropLast(1) }
 
     val listing = remember(scanResult, opt.sort, opt.descending, opt.hideSmall, opt.typeFilter, types) {
         scanResult.toListing(opt) { typeOf(it) }
     }
 
-    // 只有「包含子資料夾」會改變要讀哪些資料夾；排序與隱藏小檔不重新掃描
+    // Only "include subfolders" changes which folders are read; sorting and hiding small files do not rescan.
     LaunchedEffect(source, dirId, reload, flat) {
         loading = true; error = null; scanned = 0
-        // 掃描中換資料夾或改選項時，舊的掃描會被取消：取消要往外丟，不能當成讀取失敗顯示
+        // When the folder or options change mid-scan, the old scan is cancelled: rethrow the cancellation instead of showing it as a read failure.
         try {
             scanResult = withContext(Dispatchers.IO) { scan(source, dirId, flat) { scanned = it } }
             loadedDirId = dirId
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // 舊的掃描已被取消、卻以一般例外結束時，不能把錯誤寫到新資料夾的畫面上
+            // If a cancelled old scan ends with a regular exception, do not show that error on the new folder's screen.
             ensureActive()
             error = friendlyError(context, e)
         }
@@ -202,7 +202,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
             ).forEach { (s, labelRes) ->
                 val label = stringResource(labelRes)
                 val selected = opt.sort == s
-                // 再點一次已選的排序就切換升降；換排序時用那種排序的預設方向
+                // Tapping the selected sort again toggles ascending/descending; switching sort uses that sort's default direction.
                 FilterChip(
                     selected = selected,
                     onClick = {
@@ -285,7 +285,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                                     }
                                 },
                                 supportingContent = {
-                                    // ORIGINAL_LABEL 是內部排序用的鍵，顯示時換成依語言的字串
+                                    // ORIGINAL_LABEL is an internal sort key; it is replaced with a localized string when displayed.
                                     val original = stringResource(R.string.ui_variant_original)
                                     val info = listOfNotNull(
                                         row.variants.joinToString(" · ") { if (it.first == ORIGINAL_LABEL) original else it.first },
@@ -295,11 +295,11 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                                     Text(if (row.dirPath.isEmpty()) info else "$info\n📁 ${row.dirPath}")
                                 },
                                 modifier = Modifier.combinedClickable(onLongClick = { layoutMenuFor = row }) {
-                                    // 連點兩下只開一個播放器
+                                    // A double tap opens only one player.
                                     val now = SystemClock.uptimeMillis()
                                     if (now - lastOpen < 1500) return@combinedClickable
                                     lastOpen = now
-                                    // 整份清單照畫面上的順序交給播放器，搖桿上下可以切到上一支／下一支
+                                    // Pass the whole list to the player in on-screen order so gamepad up/down can switch to the previous/next video.
                                     val videos = listing.rows.filterIsInstance<ListRow.Video>()
                                     Playlist.items = videos.map { it.toPlaylistItem(source) }
                                     val item = row.toPlaylistItem(source)
@@ -315,7 +315,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                             DropdownMenu(expanded = layoutMenuFor == row, onDismissRequest = { layoutMenuFor = null }) {
                                 Text(stringResource(R.string.ui_layout_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     style = MaterialTheme.typography.labelLarge)
-                                // 目前的設定打勾：手動設過的那一種，沒設過就是「自動」
+                                // Check the current setting: the manually set one; if none is set, it is "Auto".
                                 val current = typeOf(row)?.takeIf { it.manual }?.layout ?: VideoLayout.AUTO
                                 VideoLayout.entries.forEach { l ->
                                     DropdownMenuItem(
