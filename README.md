@@ -263,3 +263,7 @@ The test video is under 50 MB, so the video list hides it by default. Turn off "
 - Only side-by-side is supported. Top-bottom or fisheye would need to be added.
 - The UI panel and the reticle are at the same position in both eyes (at infinity), so they may conflict in depth with nearby content.
 - Head tracking is rotation only (3DoF). Moving forward or backward is not supported.
+
+## License
+
+[MIT](LICENSE). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

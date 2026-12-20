@@ -261,3 +261,7 @@ ffmpeg -hwaccel cuda -i trip_8K.mp4 -vf scale=5760:2880:flags=lanczos \
 - 只支援左右並排；上下並排或魚眼需另外加。
 - UI 面板與準星在兩眼位置相同（位於無限遠），近距離內容上可能有深度衝突。
 - 頭部只有旋轉追蹤（3DoF），不支援前後移動。
+
+## 授權
+
+[MIT](LICENSE)。參與開發請見 [CONTRIBUTING.md](CONTRIBUTING.md)。
