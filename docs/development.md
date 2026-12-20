@@ -43,7 +43,16 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 - Round-trip JSON conversion of profiles and defaults for missing fields: `model/Profiles.kt`.
 
 The `org.json` in android.jar is only a stub, so the tests depend on `org.json:json` separately. To run them from the command line: `./gradlew testDebugUnitTest`.
-UI, GL, and hardware behavior has no automated tests and must be verified on a device.
+
+## Screenshot tests
+
+`app/src/test/java/com/example/vr180/screenshot/ScreenshotTest.kt` renders phone screens (home, video list, NAS connection, settings, screen calibration)
+with demo data in English and Traditional Chinese, on the JVM with Robolectric native graphics and Roborazzi, on a Pixel 5 sized screen.
+
+- CI runs them with `-Proborazzi.test.record=true` and uploads the PNGs as the artifact `screenshots`. Download it to check layouts before testing on a device.
+- `docs/screenshots/` holds the images the READMEs show. After a UI change, copy the matching files from the latest `screenshots` artifact there.
+- They only record; they do not fail when a screen looks different.
+- VR playback (OpenGL, sensors, hardware decoding) and real NAS connections cannot be rendered here and must be verified on a device.
 
 ## Version numbers
 

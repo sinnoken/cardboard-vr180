@@ -9,6 +9,12 @@
 
 開發者文件（架構、資料格式、建置細節）見 [docs/](docs/README.md)。
 
+<p>
+  <img src="docs/screenshots/zh_home.png" width="30%" alt="首頁：影片來源">
+  <img src="docs/screenshots/zh_browser.png" width="30%" alt="影片清單：類型標記與篩選">
+  <img src="docs/screenshots/zh_nas_connection.png" width="30%" alt="NAS 連線">
+</p>
+
 ## 安裝
 
 ### 在 GitHub 上編譯（不用裝 Android Studio）

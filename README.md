@@ -9,6 +9,12 @@ Requires Android 12 or later, a gyroscope, and OpenGL ES 3.0. The maximum playab
 
 Developer documentation (architecture, data formats, build details) is in [docs/](docs/README.md).
 
+<p>
+  <img src="docs/screenshots/en_home.png" width="30%" alt="Home: video sources">
+  <img src="docs/screenshots/en_browser.png" width="30%" alt="Video list with type badges and filters">
+  <img src="docs/screenshots/en_nas_connection.png" width="30%" alt="NAS connection">
+</p>
+
 ## Installation
 
 ### Build on GitHub (no Android Studio needed)
