@@ -129,7 +129,7 @@ Saved NAS connections (`SmbProfile`), in the order shown on the home screen.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `profiles` | array of object | `[]` | Connections, in the order added |
-| `profiles[].id` | string | — | Unique ID (random UUID; `"migrated"` for the entry upgraded from `connection.json`). Entries without an ID are skipped |
+| `profiles[].id` | string | — | Unique ID (random UUID). Entries without an ID are skipped |
 | `profiles[].name` | string | `""` | Display name; blank shows `\\host\share` |
 | `profiles[].host` | string | `""` | Host IP or name ("Search local network" fills in the IPv4 address) |
 | `profiles[].share` | string | `""` | Share name |
@@ -140,8 +140,7 @@ Saved NAS connections (`SmbProfile`), in the order shown on the home screen.
 
 - Written when a connection is saved or deleted or a bookmark is added or removed. Connecting does not write the file.
 - `host`, `share` and `name` are trimmed on save; `user` and `password` are stored as is.
-- Upgrading from 0.1.16 or earlier: only while `connections.json` does not exist (a corrupt file reads as an empty list), the old `connection.json` (one connection with the same fields as a profile, without `id` and `name`)
-  is read as a single profile with ID `"migrated"` if its `host` is not blank. The first save writes `connections.json`; the old file is left in place and no longer read.
+- A missing or corrupt file reads as an empty list.
 
 ## folders.json
 
@@ -184,7 +183,7 @@ Video list display options. `sort`, `descending` and `hideSmall` are shared by N
 | `flatFolders` | array of string | `[]` | Folders with "Include subfolders" turned on, most recently turned on first, at most 200. Each key is the folder's URI: `smb://host/share/path` for NAS, the SAF document URI for local folders |
 
 Changing any option writes all fields.
-Upgrading from 0.1.16 or earlier: the old global `includeSubfolders` field is ignored and dropped on the next write, so every folder starts with "Include subfolders" off. For option behavior, see [the README's "Video list"](../README.md#video-list).
+For option behavior, see [the README's "Video list"](../README.md#video-list).
 
 ## video_types.json
 

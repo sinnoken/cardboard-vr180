@@ -79,13 +79,6 @@ class ProfilesJsonTest {
         assertEquals(emptyList<String>(), original.bookmarks)
     }
 
-    @Test fun oldSingleConnectionMigrates() {
-        val old = SmbConnection("nas", "video", "me", "pw")
-        assertEquals(listOf(SmbProfile(SmbProfile.MIGRATED_ID, conn = old)), SmbProfile.migrate(old))
-        assertEquals(emptyList<SmbProfile>(), SmbProfile.migrate(SmbConnection()))
-        assertEquals(emptyList<SmbProfile>(), SmbProfile.migrate(null))
-    }
-
     @Test fun smbProfileLabelFallsBackToPath() {
         assertEquals("\\\\nas\\video", SmbProfile("a", conn = SmbConnection("nas", "video")).label)
         assertEquals("客廳", SmbProfile("a", "客廳", SmbConnection("nas", "video")).label)

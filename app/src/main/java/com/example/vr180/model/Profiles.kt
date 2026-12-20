@@ -197,9 +197,6 @@ data class SmbProfile(
         .put("bookmarks", JSONArray(bookmarks))
 
     companion object {
-        /** Id used when upgrading the connection.json from version 0.1.16 or earlier into the first profile. */
-        const val MIGRATED_ID = "migrated"
-
         fun isBookmarkPath(path: String): Boolean =
             '\\' !in path && '\u0000' !in path &&
                 path.split('/').all { it.isNotEmpty() && it != "." && it != ".." }
@@ -223,9 +220,5 @@ data class SmbProfile(
                 arr.optJSONObject(i)?.let(::fromJson)?.takeIf { it.id.isNotBlank() }
             }
         }
-
-        /** The old format stored only one connection: it is upgraded to a profile only if a host is filled in. */
-        fun migrate(old: SmbConnection?): List<SmbProfile> =
-            if (old != null && old.host.isNotBlank()) listOf(SmbProfile(MIGRATED_ID, conn = old)) else emptyList()
     }
 }

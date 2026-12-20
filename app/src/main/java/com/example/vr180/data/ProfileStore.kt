@@ -6,7 +6,6 @@ import com.example.vr180.player.worthResuming
 import com.example.vr180.model.DeviceCalib
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
-import com.example.vr180.model.SmbConnection
 import com.example.vr180.model.SmbProfile
 import com.example.vr180.model.VideoLayout
 import org.json.JSONArray
@@ -17,7 +16,6 @@ import java.security.MessageDigest
 
 /**
  * All settings are stored as JSON in the app's private directory (filesDir/vr180).
- * The format is kept simple so a later PWA version can read the same JSON.
  * Note: SMB passwords are stored in plain text in the app's private directory (other apps cannot read them, but a rooted phone can).
  */
 class ProfileStore(context: Context) {
@@ -76,7 +74,6 @@ class ProfileStore(context: Context) {
             /** Remembers a few folders that have "include subfolders" turned on. */
             const val MAX_FLAT_FOLDERS = 200
 
-            /** The old global includeSubfolders field is no longer read; after an upgrade, every folder starts with it off. */
             fun fromJson(o: JSONObject): BrowseOptions {
                 val d = BrowseOptions()
                 val sort = BrowseSort.entries.firstOrNull { it.name == o.optString("sort") } ?: d.sort
@@ -98,13 +95,9 @@ class ProfileStore(context: Context) {
 
     @Synchronized fun saveBrowseOptions(b: BrowseOptions) = write("browse.json", b.toJson())
 
-    /**
-     * NAS connection list. If connections.json does not exist, upgrade from the old connection.json (the old file is kept, not deleted);
-     * if the file exists but is corrupt, return an empty list without upgrading, so deleted old connections do not reappear.
-     */
+    /** NAS connection list; empty when the file is missing or corrupt. */
     @Synchronized fun loadSmbProfiles(): List<SmbProfile> =
-        if (File(dir, "connections.json").exists()) read("connections.json")?.let(SmbProfile::listFromJson).orEmpty()
-        else SmbProfile.migrate(read("connection.json")?.let(SmbConnection::fromJson))
+        read("connections.json")?.let(SmbProfile::listFromJson).orEmpty()
 
     @Synchronized fun saveSmbProfiles(list: List<SmbProfile>) {
         writeSmbProfiles(list)

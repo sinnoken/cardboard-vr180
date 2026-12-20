@@ -38,11 +38,6 @@ class BrowseOptionsTest {
         assertTrue(BrowseOptions.fromJson(JSONObject().put("sort", "SIZE")).descending)
     }
 
-    @Test fun oldGlobalSubfolderFlagIsIgnored() {
-        val o = BrowseOptions.fromJson(JSONObject().put("includeSubfolders", true))
-        assertEquals(emptyList<String>(), o.flatFolders)
-    }
-
     @Test fun subfoldersAreRememberedPerFolder() {
         val o = BrowseOptions().withFlat("smb://nas/v/A", true)
         assertTrue(o.isFlat("smb://nas/v/A"))
