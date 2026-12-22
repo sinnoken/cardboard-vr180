@@ -359,6 +359,10 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private fun showMenuIfHidden() {
+        if (!menu.visible) showMenu()
+    }
+
     /** GL thread: open the menu. If a calibration page was hidden, return to that page; otherwise open the main menu. */
     private fun showMenu() {
         if (menu.concealed) menu.reveal(lastHead, CalibrationPages.CALIB_PANEL_PITCH)
@@ -494,7 +498,7 @@ class PlayerActivity : ComponentActivity() {
                         playerFailed = true
                         message = playbackErrorText(error)
                         refreshStatus()
-                        glView.queueEvent { if (!menu.visible) showMenu() }
+                        glView.queueEvent { showMenuIfHidden() }
                     }
                 }
             }
@@ -510,7 +514,7 @@ class PlayerActivity : ComponentActivity() {
                 refreshStatus()
                 if (playerEnded) {
                     saveCurrentPosition()   // finished: the saved position is cleared, so next time it starts from the beginning
-                    glView.queueEvent { if (!menu.visible) showMenu() }
+                    glView.queueEvent { showMenuIfHidden() }
                 }
             }
 
@@ -580,7 +584,7 @@ class PlayerActivity : ComponentActivity() {
             playerFailed = true
             player?.stop()
             refreshStatus()
-            glView.queueEvent { if (!menu.visible) showMenu() }
+            glView.queueEvent { showMenuIfHidden() }
         }
     }
 
@@ -653,11 +657,8 @@ class PlayerActivity : ComponentActivity() {
     /** Main thread: when a video starts playing, resume from the saved position if one exists. */
     private fun resumeSavedPosition() {
         val pos = store.loadPosition(sceneKey) ?: return
-        player?.seekTo(pos)
-        seekTarget = pos
-        posMs = pos
         message = getString(R.string.player_resuming_at, fmtTime(pos))
-        refreshStatus()
+        seekTo(pos)
     }
 
     /** Main thread: adjust media volume. The system volume panel is not visible in VR, so it is not shown; the change is written to the menu status line. */
@@ -689,8 +690,13 @@ class PlayerActivity : ComponentActivity() {
         val base = if (continuing && seekTarget >= 0) seekTarget else p.currentPosition
         var target = (base + ms).coerceAtLeast(0L)
         if (p.duration > 0) target = target.coerceAtMost(p.duration)
+        seekTo(target)
+    }
+
+    /** Main thread: absolute seek. Every seek goes through here so [seekTarget] stays in step with the player. */
+    private fun seekTo(target: Long) {
+        player?.seekTo(target)
         seekTarget = target
-        p.seekTo(target)
         // The progress bar and time update to the new position immediately, without waiting for the clock that ticks every 500 ms
         posMs = target
         refreshStatus()
@@ -754,6 +760,11 @@ class PlayerActivity : ComponentActivity() {
 
     private fun closeMenu() {
         menu.hide()
+        leaveCalibView()
+    }
+
+    /** GL thread: back from a calibration page to the plain video view. */
+    private fun leaveCalibView() {
         renderer.mode = VrRenderer.Mode.VIDEO
         renderer.guide = false
         calib.aiming = false
@@ -796,13 +807,7 @@ class PlayerActivity : ComponentActivity() {
                         step = { d -> runOnUiThread { seekBy(d * 10_000L) } },
                         seekTo = { f ->
                             val dur = durMs
-                            if (dur > 0) runOnUiThread {
-                                val target = (f * dur).toLong()
-                                player?.seekTo(target)
-                                seekTarget = target
-                                posMs = target
-                                refreshStatus()
-                            }
+                            if (dur > 0) runOnUiThread { seekTo((f * dur).toLong()) }
                         },
                     ),
                 ),
@@ -915,9 +920,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun backToMain() {
-        renderer.mode = VrRenderer.Mode.VIDEO
-        renderer.guide = false
-        calib.aiming = false
+        leaveCalibView()
         menu.open(mainPage)
         menu.placeInFront(lastHead)
     }
