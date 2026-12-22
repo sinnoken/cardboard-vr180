@@ -224,28 +224,29 @@ class ProfileStore(context: Context) {
         }
     }
 
-    /** Newest first, keeping only MAX_VIDEO_TYPES entries; a null entry deletes this video's record. */
     private fun putVideoType(key: String, entry: VideoTypeEntry?) {
-        val h = hash(key)
-        val old = read("video_types.json")?.optJSONArray("items")
-        val others = (0 until (old?.length() ?: 0)).mapNotNull { old?.optJSONObject(it) }
-            .filter { it.optString("key") != h }
-        val keep = listOfNotNull(entry?.toJson(h)) + others
-        val arr = JSONArray().apply { keep.take(MAX_VIDEO_TYPES).forEach { put(it) } }
-        write("video_types.json", JSONObject().put("items", arr))
+        putPerVideo("video_types.json", key, MAX_VIDEO_TYPES) { h -> entry?.toJson(h) }
     }
 
     /** Remembers positions (newest first, keeping only MAX_POSITIONS entries); deletes this video's record when it is not worth resuming. */
     @Synchronized fun savePosition(key: String, posMs: Long, durMs: Long) {
+        putPerVideo("positions.json", key, MAX_POSITIONS) { h ->
+            if (worthResuming(posMs, durMs)) JSONObject().put("key", h).put("posMs", posMs).put("durMs", durMs) else null
+        }
+    }
+
+    /**
+     * Per-video record list { "items": [...] } keyed by the hashed key: puts this video's record first,
+     * keeping at most [max] entries; a null record deletes it.
+     */
+    private fun putPerVideo(name: String, key: String, max: Int, record: (hashedKey: String) -> JSONObject?) {
         val h = hash(key)
-        val old = read("positions.json")?.optJSONArray("items")
+        val old = read(name)?.optJSONArray("items")
         val others = (0 until (old?.length() ?: 0)).mapNotNull { old?.optJSONObject(it) }
             .filter { it.optString("key") != h }
-        val keep = if (worthResuming(posMs, durMs)) {
-            listOf(JSONObject().put("key", h).put("posMs", posMs).put("durMs", durMs)) + others
-        } else others
-        val arr = JSONArray().apply { keep.take(MAX_POSITIONS).forEach { put(it) } }
-        write("positions.json", JSONObject().put("items", arr))
+        val keep = listOfNotNull(record(h)) + others
+        val arr = JSONArray().apply { keep.take(max).forEach { put(it) } }
+        write(name, JSONObject().put("items", arr))
     }
 
     @Synchronized fun loadScene(key: String): SceneCalib? =
