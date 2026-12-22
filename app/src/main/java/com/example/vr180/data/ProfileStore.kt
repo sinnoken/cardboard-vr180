@@ -275,7 +275,7 @@ class ProfileStore(context: Context) {
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    private companion object {
+    internal companion object {
         const val MAX_POSITIONS = 200
         const val MAX_VIDEO_TYPES = 200
     }
