@@ -28,7 +28,9 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 | `player/VideoTypeDetector.kt` | Runs the automatic video type detection during playback (rules in `source/VideoTypeRules.kt`) and keeps the list's type records in sync (`VideoTypeHost`) |
 | `model/Profiles.kt` | `LensProfile`, `DeviceCalib`, `SceneCalib`, `SmbConnection`, `SmbProfile`, and their JSON conversion |
 | `data/ProfileStore.kt` | Reads and writes all settings files in the app's private directory |
+| `data/SceneRepository.kt` | Scene calibration and video type of one video: sidecar file first, phone copy as fallback. Shared by the player and the list |
 | `source/FileSource.kt` | Video source interface `FileSource`, implemented by `SmbFileSource` and `LocalFileSource` (SAF) |
+| `source/VariantNames.kt` | Resolution tag in a file name (`trip_8K.mp4`) and playback priority of variants |
 | `source/Sidecar.kt` | Scene calibration file location `SidecarRef` and read/write `SidecarIo` |
 | `smb/SmbRepository.kt` | SMB connection to a single NAS (smbj): list directories, open files, read/write small files, build `smb://` URIs |
 | `smb/SmbDataSource.kt` | ExoPlayer data source for SMB |
@@ -57,7 +59,7 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 |---|---|
 | Main thread | Activity lifecycle, input events, all ExoPlayer calls and callbacks, playback time update every 500 ms (`clock`), sensor events (`registerListener` with no Handler) |
 | GL thread | `VrRenderer.onDrawFrame`, all `VrMenu` state, actions of menu pages, live lens and scene calibration values |
-| `io` (single-thread Executor) | Scene calibration reads and saves, lens profile saves |
+| `io` (single-thread Executor) | Scene calibration reads and saves, lens profile saves, playback position, device settings and video type record saves |
 | ExoPlayer loader thread | Calls `RoutingDataSource`/`SmbDataSource` to read files |
 
 Cross-thread rules:

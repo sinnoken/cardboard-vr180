@@ -1,7 +1,6 @@
 # Development and build
 
-Toolchain, command-line build, and CI. User installation steps (Android Studio, downloading the APK from GitHub Actions, fixed signing key) are in
-[the README's "Installation"](../README.md#installation).
+Toolchain, building the APK, tests, and CI. Installing a released APK is in [the README's "Installation"](../README.md#installation).
 
 ## Toolchain and dependencies
 
@@ -74,6 +73,11 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 - Resolution tags in file names and variant priority: `source/VariantNames.kt`.
 - Controller button layouts and automatic selection: `input/ControllerProfile.kt`.
 - Round-trip JSON conversion of profiles and defaults for missing fields: `model/Profiles.kt`.
+- Browse options, type records and their JSON: `data/ProfileStore.kt`.
+- Video list scan, variant grouping, sorting and filters: `ui/BrowserListing.kt`.
+- Video type rules (projection, file name words, frame shape): `source/VideoTypeRules.kt`.
+- Recentering and drift compensation: `tracking/HeadTracker.kt`.
+- Start folder and parents of a bookmarked NAS folder: `source/FileSource.kt`.
 
 The `org.json` in android.jar is only a stub, so the tests depend on `org.json:json` separately. To run them from the command line: `./gradlew testDebugUnitTest`.
 
@@ -111,7 +115,7 @@ CI computes them from git and passes them to `app/build.gradle.kts` as the Gradl
   (`VR180Player-random-key` when the fixed signing key is not available, so a release never picks it up).
   The release build is signed with the same fixed key as the debug build (`signingConfig` in `app/build.gradle.kts`), so it installs over versions released as debug builds.
 - Fixed signing key: when the secret `DEBUG_KEYSTORE_BASE64` is set, it is decoded to `~/.android/debug.keystore`, so every build has the same signature.
-  For how to generate the key, see [README](../README.md#fixed-signing-key-optional).
+  For how to generate the key, see [Fixed signing key](#fixed-signing-key).
 
 ## Releases (.github/workflows/release.yml)
 

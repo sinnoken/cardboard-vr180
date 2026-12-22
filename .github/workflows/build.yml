@@ -107,7 +107,7 @@ jobs:
           echo "Version $name (versionCode $code)"
 
       # Optional: fixed signing key. Without it, each build uses a different debug key,
-      # so the old version must be removed on the phone before a new one can be installed. Setup is in the README.
+      # so the old version must be removed on the phone before a new one can be installed. Setup is in docs/development.md.
       - name: Restore the fixed debug key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
