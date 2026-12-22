@@ -73,7 +73,7 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 - Resolution tags in file names and variant priority: `source/VariantNames.kt`.
 - Controller button layouts and automatic selection: `input/ControllerProfile.kt`.
 - Round-trip JSON conversion of profiles and defaults for missing fields: `model/Profiles.kt`.
-- Browse options, type records and their JSON: `data/ProfileStore.kt`.
+- Browse options, type records, saved positions and bookmarks (newest first, cap, manual type wins): `data/ProfileStore.kt`.
 - Video list scan, variant grouping, sorting and filters: `ui/BrowserListing.kt`.
 - Video type rules (projection, file name words, frame shape): `source/VideoTypeRules.kt`.
 - Recentering and drift compensation: `tracking/HeadTracker.kt`.
