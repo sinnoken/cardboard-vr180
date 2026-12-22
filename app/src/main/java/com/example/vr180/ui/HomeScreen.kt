@@ -1,5 +1,6 @@
 package com.example.vr180.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -99,19 +100,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            val cr = context.contentResolver
-            // Request read-write access when possible (needed to write scene calibration files); read-only locations get read access only.
-            try {
-                cr.takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            } catch (e: SecurityException) {
-                try {
-                    cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (e2: SecurityException) {
-                    // Browsing still works for this session; the folder just will not survive a restart.
-                    Log.w(TAG, "no persistable permission for $uri", e2)
-                }
-            }
+            takeFolderPermission(context, uri)
             val f = ProfileStore.LocalFolder(uri.toString(), LocalFileSource.displayName(context, uri))
             store.saveFolders(folders.filter { it.uri != f.uri } + f)
             folders = store.loadFolders()
@@ -128,46 +117,29 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
         }
         profiles.forEach { p ->
             val target = NasTarget(p)
-            SourceRow(
-                icon = "🗄️",   // U+1F5A7 (network) is not in Android's emoji font and rendered as a box
-                title = p.label,
-                detail = when {
-                    busyId == p.id -> stringResource(R.string.ui_home_connecting)
-                    p.name.isBlank() -> p.conn.user.ifBlank { stringResource(R.string.ui_home_guest) }
-                    else -> "\\\\${p.conn.host}\\${p.conn.share} · " +
-                        p.conn.user.ifBlank { stringResource(R.string.ui_home_guest) }
-                },
+            NasRow(
+                profile = p,
+                connecting = busyId == p.id,
                 error = error?.takeIf { it.first == target.key }?.second,
                 enabled = busyId == null && pending == null,
                 onClick = { openNas(target) },
-                menu = listOf(
-                    stringResource(R.string.ui_edit) to { editNas(p.id) },
-                    stringResource(R.string.ui_delete) to {
-                        store.saveSmbProfiles(profiles.filter { it.id != p.id })
-                        profiles = store.loadSmbProfiles()
-                    },
-                ),
+                onEdit = { editNas(p.id) },
+                onDelete = {
+                    store.saveSmbProfiles(profiles.filter { it.id != p.id })
+                    profiles = store.loadSmbProfiles()
+                },
             )
         }
         folders.forEach { f ->
-            SourceRow(
-                icon = "📁",
-                title = f.name,
-                detail = stringResource(R.string.ui_home_local),
-                error = null,
+            FolderRow(
+                folder = f,
                 enabled = busyId == null,
                 onClick = { openSource(LocalFileSource(context, Uri.parse(f.uri), f.name)) },
-                menu = listOf(stringResource(R.string.ui_remove) to {
-                    try {
-                        context.contentResolver.releasePersistableUriPermission(Uri.parse(f.uri),
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    } catch (e: SecurityException) {
-                        // Already revoked (or granted read-only); removing it from the list is still right.
-                        Log.w(TAG, "release permission failed for ${f.uri}", e)
-                    }
+                onRemove = {
+                    releaseFolderPermission(context, f.uri)
                     store.saveFolders(folders.filter { it.uri != f.uri })
                     folders = store.loadFolders()
-                }),
+                },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,14 +153,13 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
                 p.bookmarks.forEach { path ->
                     val target = NasTarget(p, path)
                     key(target.key) {
-                        SourceRow(
-                            icon = "★",
-                            title = path.substringAfterLast('/'),
-                            detail = "${p.label} / $path",
+                        BookmarkRow(
+                            profile = p,
+                            path = path,
                             error = error?.takeIf { it.first == target.key }?.second,
                             enabled = busyId == null && pending == null,
                             onClick = { openNas(target) },
-                            menu = listOf(stringResource(R.string.ui_bookmark_remove) to {
+                            onRemove = {
                                 try {
                                     store.setSmbBookmark(p.id, path, saved = false)
                                     profiles = store.loadSmbProfiles()
@@ -198,12 +169,98 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
                                         R.string.ui_bookmark_update_failed, friendlyError(context, e),
                                     )
                                 }
-                            }),
+                            },
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NasRow(
+    profile: SmbProfile,
+    connecting: Boolean,
+    error: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val p = profile
+    SourceRow(
+        icon = "🗄️",   // U+1F5A7 (network) is not in Android's emoji font and rendered as a box
+        title = p.label,
+        detail = when {
+            connecting -> stringResource(R.string.ui_home_connecting)
+            p.name.isBlank() -> p.conn.user.ifBlank { stringResource(R.string.ui_home_guest) }
+            else -> "\\\\${p.conn.host}\\${p.conn.share} · " +
+                p.conn.user.ifBlank { stringResource(R.string.ui_home_guest) }
+        },
+        error = error,
+        enabled = enabled,
+        onClick = onClick,
+        menu = listOf(stringResource(R.string.ui_edit) to onEdit, stringResource(R.string.ui_delete) to onDelete),
+    )
+}
+
+@Composable
+private fun FolderRow(folder: ProfileStore.LocalFolder, enabled: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+    SourceRow(
+        icon = "📁",
+        title = folder.name,
+        detail = stringResource(R.string.ui_home_local),
+        error = null,
+        enabled = enabled,
+        onClick = onClick,
+        menu = listOf(stringResource(R.string.ui_remove) to onRemove),
+    )
+}
+
+@Composable
+private fun BookmarkRow(
+    profile: SmbProfile,
+    path: String,
+    error: String?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    SourceRow(
+        icon = "★",
+        title = path.substringAfterLast('/'),
+        detail = "${profile.label} / $path",
+        error = error,
+        enabled = enabled,
+        onClick = onClick,
+        menu = listOf(stringResource(R.string.ui_bookmark_remove) to onRemove),
+    )
+}
+
+/** Keeps access to a picked folder across restarts: read-write when possible (scene calibration files), else read-only. */
+private fun takeFolderPermission(context: Context, uri: Uri) {
+    val cr = context.contentResolver
+    try {
+        cr.takePersistableUriPermission(uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    } catch (e: SecurityException) {
+        try {
+            cr.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e2: SecurityException) {
+            // Browsing still works for this session; the folder just will not survive a restart.
+            Log.w(TAG, "no persistable permission for $uri", e2)
+        }
+    }
+}
+
+private fun releaseFolderPermission(context: Context, uri: String) {
+    try {
+        context.contentResolver.releasePersistableUriPermission(Uri.parse(uri),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    } catch (e: SecurityException) {
+        // Already revoked (or granted read-only); removing it from the list is still right.
+        Log.w(TAG, "release permission failed for $uri", e)
     }
 }
 
