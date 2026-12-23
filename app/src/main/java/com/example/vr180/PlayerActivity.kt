@@ -789,7 +789,9 @@ class PlayerActivity : ComponentActivity() {
         if (started) return
         started = true
         tracker.recenter()
-        closeMenu()
+        // Failed before start (e.g. NAS unreachable): the start page hid the error, so show the main menu with Retry instead of a black screen
+        // (re-placed after the recenter, like the recenter key does)
+        if (playerFailed) { menu.open(mainPage); replaceMenu = true } else closeMenu()
         runOnUiThread { player?.playWhenReady = true }
     }
 
