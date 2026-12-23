@@ -48,7 +48,8 @@ class SmbErrorsTest {
 
     @Test fun doesNotRetryOtherErrorsOrTwice() {
         var calls = 0
-        runCatching { retryOnceIfConnectionLost({}) { calls++; throw api(NtStatus.STATUS_OBJECT_NAME_NOT_FOUND) } }
+        val notFound = runCatching { retryOnceIfConnectionLost({}) { calls++; throw api(NtStatus.STATUS_OBJECT_NAME_NOT_FOUND) } }
+        assertTrue(notFound.isFailure)
         assertEquals(1, calls)
         calls = 0
         val e = runCatching { retryOnceIfConnectionLost({}) { calls++; throw TransportException("down") } }.exceptionOrNull()
