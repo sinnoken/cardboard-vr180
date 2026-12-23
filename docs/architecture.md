@@ -57,15 +57,15 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 
 | Thread | Responsibility |
 |---|---|
-| Main thread | Activity lifecycle, input events, all ExoPlayer calls and callbacks, playback time update every 500 ms (`clock`), sensor events (`registerListener` with no Handler) |
+| Main thread | Activity lifecycle, input events, all ExoPlayer calls and callbacks, playback time update every 500 ms (`clock`), sensor events (`registerListener` with no Handler), `ProfileStore` reads (settings at start, saved playback position when a video starts) |
 | GL thread | `VrRenderer.onDrawFrame`, all `VrMenu` state, actions of menu pages, live lens and scene calibration values |
-| `io` (single-thread Executor) | Scene calibration reads and saves, lens profile saves, playback position, device settings and video type record saves |
+| `io` (single-thread Executor) | Scene calibration reads and saves; saves of lens profiles, playback position, device settings and video type records |
 | ExoPlayer loader thread | Calls `RoutingDataSource`/`SmbDataSource` to read files |
 
 Cross-thread rules:
 
 - Main thread → GL thread: `glView.queueEvent { … }`. GL thread → main thread: `runOnUiThread { … }`.
-  All controller actions except `PLAY_PAUSE` go to the GL thread first.
+  Controller actions go to the GL thread first, except `PLAY_PAUSE`, `VOL_UP` and `VOL_DOWN`, which are handled on the main thread.
 - Render parameters (`lens`, `scene`, `mode`, `guide`, `hasVideo`, `pxPerMm`) are `@Volatile` immutable values, replaced whole, never modified in place.
 - Playback state (`playing`, `posMs`, `message`, etc.) is `@Volatile`, written by the main thread and read by the GL thread to draw the menu.
   The main thread builds the `VrMenu.status` string, sets it, and requests a redraw with `queueEvent`.
