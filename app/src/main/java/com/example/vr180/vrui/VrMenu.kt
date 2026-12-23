@@ -114,6 +114,7 @@ class VrMenu {
         layout()
         focus = p.initialFocus
         barReturn = p.initialFocus
+        resetGaze()
         if (!visible) placeInFront(head)
         visible = true
         dirty = true
@@ -125,7 +126,16 @@ class VrMenu {
         layout()
         focus = p.initialFocus
         barReturn = p.initialFocus
+        resetGaze()
         dirty = true
+    }
+
+    // Gaze state indexes the old page's cells: if kept, the new page's cell at the same index would not take focus
+    // until the gaze left and came back.
+    private fun resetGaze() {
+        gazeCell = null
+        gazeZone = Zone.NONE
+        gazeSeek = -1f
     }
 
     fun hide() {
