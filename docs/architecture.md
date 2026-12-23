@@ -87,8 +87,9 @@ Cross-thread rules:
 
 ### From browser to player
 
-1. `BrowserScreen` scans the directory (with subfolders included, breadth-first down to at most 3 levels) and collects only files with the extensions
-   `mp4`, `mkv`, `mov`, `m4v`, `ts`, `webm`. Entries whose names start with `.` are excluded at listing time.
+1. `BrowserScreen` scans the directory (with subfolders included, breadth-first down to `MAX_DEPTH` levels) and collects only files whose extension is in
+   `VIDEO_EXT` (both in `ui/BrowserListing.kt`; user-facing values in [the README's "Video list" and "File conventions"](../README.md#video-list)).
+   Entries whose names start with `.` are excluded at listing time.
    An unreadable subfolder is skipped and counted. If the current level cannot be read, the whole list shows an error.
    Only changing folders, toggling "Include subfolders", or retrying rescans. Sort and "Hide under 50 MB" apply to the in-memory scan result.
    Changing folders or options during a scan cancels the old scan; it is not shown as a read failure.
@@ -273,7 +274,7 @@ Other actions are checked in order:
 3. Menu closed:
    - `SELECT`/`BACK` open the main menu.
    - Left/right: when the lens calibration panel is hidden, switch test patterns; otherwise seek. While held, at most one jump every 300 ms
-     (`SEEK_HOLD_INTERVAL_MS`), with distance by hold time from `seekStepMs`: < 0.5 s 10 s, < 1 s 30 s, < 1.5 s 1 min, < 2 s 2 min, < 2.5 s 5 min, then 10 min (`holdSeek`).
+     (`SEEK_HOLD_INTERVAL_MS`), with distance by hold time from `seekStepMs` in `player/PlayerMath.kt` (`holdSeek`; the steps users see are in [the README's "Controls"](../README.md#controls)).
    - Up/down (initial press only; no action while the calibration panel is hidden): switch to the previous/next video in `Playlist`.
 4. Touch with the gaze not on any item: closes the menu on the main menu; ignored on calibration pages (to avoid accidentally hitting buttons such as "Reset all").
 5. Passed to `VrMenu.handle`. When holding left/right with focus on a value item, the steps per repeat depend on hold time:

@@ -15,7 +15,7 @@ Versions are recorded only in these files, which are authoritative:
 
 Key build settings:
 
-- AGP 9 has built-in Kotlin support, so `app/build.gradle.kts` does not apply the `kotlin-android` plugin.
+- AGP has built-in Kotlin support, so `app/build.gradle.kts` does not apply the `kotlin-android` plugin.
 - Media3's `DataSource` and `MediaCodecSelector` are `@UnstableApi`; lint allows them with `disable += "UnsafeOptInUsageError"`.
 - BouncyCastle, a dependency of smbj, brings duplicate `META-INF` files. They are excluded in `packaging.resources.excludes`.
 - No Google Play services, analytics, ads, or crash reporting dependencies. Keep it that way when adding dependencies.
@@ -76,7 +76,7 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 - Browse options, type records, saved positions and bookmarks (newest first, cap, manual type wins): `data/ProfileStore.kt`.
 - Video list scan, variant grouping, sorting and filters: `ui/BrowserListing.kt`.
 - Video type rules (projection, file name words, frame shape): `source/VideoTypeRules.kt`.
-- Recentering and drift compensation: `tracking/HeadTracker.kt`.
+- Recentering and drift compensation: `tracking/Recenter.kt`.
 - Start folder and parents of a bookmarked NAS folder: `source/FileSource.kt`.
 
 The `org.json` in android.jar is only a stub, so the tests depend on `org.json:json` separately. To run them from the command line: `./gradlew testDebugUnitTest`.
@@ -89,7 +89,7 @@ with demo data in English and Traditional Chinese, on the JVM with Robolectric n
 - CI runs them with `-Proborazzi.test.record=true` and uploads the PNGs as the artifact `screenshots`. Download it to check layouts before testing on a device.
 - `docs/screenshots/` holds the images the READMEs show. After a UI change, copy the matching files from the latest `screenshots` artifact there.
 - They only record; they do not fail when a screen looks different.
-- Running them locally needs JDK 21 (Robolectric runs API 37 on Java 21 or later). The first run downloads Robolectric's android-all jar (several hundred MB) into `~/.m2`.
+- Running them locally needs JDK 21 (Robolectric runs the `compileSdk` API level only on Java 21 or later). The first run downloads Robolectric's android-all jar (several hundred MB) into `~/.m2`.
 - VR playback (OpenGL, sensors, hardware decoding) and real NAS connections cannot be rendered here and must be verified on a device.
 
 ## Version numbers
@@ -103,7 +103,7 @@ CI computes them from git and passes them to `app/build.gradle.kts` as the Gradl
 
 ## CI (.github/workflows/build.yml)
 
-- Triggers: every branch push, pull requests, and manual runs from the Actions page (`workflow_dispatch`). Tag pushes do not build (see [Releases](#releases)).
+- Triggers: every branch push, pull requests, and manual runs from the Actions page (`workflow_dispatch`). Tag pushes do not build (see [Releases](#releases-githubworkflowsreleaseyml)).
   Pushes and pull requests that change only `docs/` or `*.md` do not build.
 - Dedupe: if an earlier build of the same commit has succeeded, the whole build is skipped. If an earlier build is still running, the check waits for it (up to 35 minutes):
   success skips, failure builds again, so a pull request never shows a pass for a commit whose build failed.
@@ -158,6 +158,6 @@ If an update needs a code change (for example a higher `compileSdk`), push the c
 ## Contributing
 
 - Commit subjects follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`, `build:`) in English imperative mood; the body explains why.
-  Release notes are built from these prefixes (see [Releases](#releases)); subjects without a prefix still appear, under "Other".
+  Release notes are built from these prefixes (see [Releases](#releases-githubworkflowsreleaseyml)); subjects without a prefix still appear, under "Other".
 - Changes go through a pull request so they are reviewed and built before reaching `main`.
 - Update the user documentation in the same change: `README.md` and `README.zh-TW.md` together, and the spec documents listed in [docs/README.md](README.md).

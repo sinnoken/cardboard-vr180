@@ -7,8 +7,6 @@ Hardware decoding only. Gyro, lens, and scene calibration are all done in the ap
 
 Requires Android 12 or later, a gyroscope, and OpenGL ES 3.0. The maximum playable resolution depends on the phone's hardware decoder.
 
-Developer documentation (architecture, data formats, build details) is in [docs/](docs/README.md).
-
 <p>
   <img src="docs/screenshots/en_home.png" width="30%" alt="Home: video sources">
   <img src="docs/screenshots/en_browser.png" width="30%" alt="Video list with type badges and filters">
@@ -21,7 +19,6 @@ Developer documentation (architecture, data formats, build details) is in [docs/
 2. Copy it to the phone and install it (allow "Install unknown apps").
 
 Every release is signed with the same key, so a new version installs over the old one and keeps your settings and calibration.
-To build the app yourself, see [docs/development.md](docs/development.md#building-the-apk).
 
 ## Network and permissions
 
@@ -168,8 +165,6 @@ If a NAS connection fails, the reason appears under that row.
 - The name is optional; without one, the row shows `\\host\share`.
 - In a NAS subfolder, tap **Bookmark this folder**. Tap its shortcut under **Bookmarks** on Home to open it directly; the original NAS entry still opens the share root. To remove a shortcut, long-press it or tap **Remove bookmark** in the folder.
 
-Connections from 0.1.16 and earlier are kept: the single saved connection becomes the first entry.
-
 ### Local folders
 
 "+ Local folder" on the home screen opens the system folder picker. Phone storage, SD cards, and USB drives all work.
@@ -197,6 +192,7 @@ If it stutters in both, the cause is decoding or overheating.
 Same for NAS and local folders.
 
 - Format: equirectangular side-by-side VR180, with the left half for the left eye. Fisheye output straight from the camera must be converted first.
+  Regular 2D and side-by-side 3D videos play in theater mode (see "Video type and theater mode").
 - Extensions: `mp4`, `mkv`, `mov`, `m4v`, `ts`, `webm` (case-insensitive). Files and folders whose names start with `.` are not listed.
 - Multiple resolution variants: add a tag at the end of the file name. They are grouped into one video automatically, and playback picks the highest variant the phone can hardware-decode:
   `trip_8K.mp4`, `trip_5.7K.mp4`, `trip_4K.mp4` (8K / 6K / 5.7K / 4K supported).
@@ -205,16 +201,20 @@ Same for NAS and local folders.
   - Whether a variant can be hardware-decoded is based on the capabilities the decoder declares. These are often more conservative than reality, so the lowest (or only) variant is tried even if it exceeds them.
     An error is shown only if it really cannot be decoded.
 - Scene calibration is stored next to the video in `trip.vr180.json` (shared by all variants and portable across phones). A copy is also kept on the phone.
-  Playback reads the file next to the video first. If the folder is read-only, it is saved only on the phone. For the format, see [docs/data-formats.md](docs/data-formats.md#scene-calibration-file).
+  Playback reads the file next to the video first. If the folder is read-only, it is saved only on the phone.
 
 ## Known limitations
 
 - The SMB password is stored in plain text in the app's private directory (other apps cannot read it, but a rooted phone can).
 - The SMB domain cannot be set.
-- Only side-by-side is supported. Top-bottom or fisheye would need to be added.
+- VR180 must be side-by-side: top-bottom and fisheye VR180 are not supported.
 - The UI panel and the reticle are at the same position in both eyes (at infinity), so they may conflict in depth with nearby content.
 - Head tracking is rotation only (3DoF). Moving forward or backward is not supported.
 
+## Development
+
+The sections above are for users. Building, architecture, data formats, and contributing are in the developer documentation: [docs/](docs/README.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-[MIT](LICENSE). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
+[MIT](LICENSE).

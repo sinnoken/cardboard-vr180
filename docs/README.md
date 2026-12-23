@@ -1,5 +1,9 @@
 # Documentation index
 
+Two audiences, kept apart: the READMEs are for people using the app (no build, code, or file-format details);
+everything under `docs/` is for developers. User-visible behavior (numbers users see, such as seek steps or the file extensions)
+is specified in the README; developer documents name the code constant and link there instead of repeating the values.
+
 Each spec lives in exactly one document; other places link to it. Update this table when you add a document.
 
 | Document | Specs it owns |

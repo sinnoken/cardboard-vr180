@@ -20,6 +20,7 @@ Code sources: `model/Profiles.kt` (fields and defaults), `data/ProfileStore.kt` 
 - Content is `JSONObject.toString(2)`: UTF-8, 2-space indent.
 - Every file (top-level settings files and files under `scenes/`) is first written to `<file name>.tmp` in the same directory and then `renameTo` the final name,
   so a power loss mid-write does not corrupt the file. The result of `renameTo` is not checked: if the rename fails, the final file keeps its old content and the `.tmp` stays in place.
+  Exception: bookmark changes in `connections.json` check the result and report a failure on screen.
 - Each write rewrites the whole file with only the fields listed in the tables below. Any other fields in the file disappear on the next write.
 - `Float` fields are written with `toDouble()`, so values may carry floating-point tails (for example, `0.30000001192092896`).
 
@@ -215,8 +216,8 @@ Last playback position of each video (for resume).
 | `items[].durMs` | number | Duration (milliseconds), `-1` when unknown |
 
 When written: before switching to the previous/next video, when the player goes to the background or closes, and at the end. Not written when the player has not started playing or is in an error state.
-If the position is under 5 seconds, or the duration is known and the position is within the last 30 seconds, the video's record is deleted instead of written (`worthResuming` in
-`player/PlayerMath.kt`). A missing or malformed file is treated as having no records.
+When the position is not worth resuming (`worthResuming` in `player/PlayerMath.kt`; thresholds users see are in [the README's "Controls"](../README.md#controls)),
+the video's record is deleted instead of written. A missing or malformed file is treated as having no records.
 
 ## scenes/
 
