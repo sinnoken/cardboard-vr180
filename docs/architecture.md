@@ -94,7 +94,7 @@ Cross-thread rules:
    Only changing folders, toggling "Include subfolders", or retrying rescans. Sort and "Hide under 50 MB" apply to the in-memory scan result.
    Changing folders or options during a scan cancels the old scan; it is not shown as a read failure.
 2. Files with the same base name in the same folder are grouped into one video. Variants are sorted by resolution tag from high to low
-   (untagged original > `8K` > `6K` > `5.7K` > `4K`). For the tag rules, see [the README's "File conventions"](../README.md#file-conventions).
+   (`variantRank` in `source/VariantNames.kt`). For the tag rules and their order, see [the README's "File conventions"](../README.md#file-conventions).
 3. Selecting a video starts `PlayerActivity` with an Intent (repeated selections within 1.5 seconds open it only once):
 
    | Extra | Content |
@@ -183,7 +183,7 @@ and pitch and roll are locked by gravity. The magnetometer is deliberately not u
   - Full orientation (`fullRecenter`): `refᵀ · rotY(drift) · G`. The orientation at recenter becomes straight ahead, so the image is upright even lying down or on your side;
     the horizon is no longer aligned with gravity, so recenter again after changing posture.
 
-`DriftMeter` (gyro check page): after start, it waits 1.5 seconds, samples for 15 seconds, and fits the slope of "yaw vs. time" by least squares.
+`DriftMeter` (gyro check page): after start, it waits briefly for the user's hands to leave the phone, samples for `TEST_SECONDS` (`ui/GyroTestScreen.kt`), and fits the slope of "yaw vs. time" by least squares.
 If the cosine of the screen normal's tilt changes by more than 0.02, the phone is considered moved; fewer than 50 samples is considered insufficient. Neither case is saved.
 
 ## Rendering pipeline
