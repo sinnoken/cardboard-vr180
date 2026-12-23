@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
 import android.view.Surface
 import com.example.vr180.render.M3
 import kotlin.math.acos
@@ -45,11 +46,24 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
     private var tRef = 0L
     @Volatile private var recenterPending = true
 
+    // Time spent stopped (app in background) does not drift, so it is left out of the drift timer.
+    // Same clock as headMatrix's nowNanos. Written on the main thread, read on the GL thread.
+    @Volatile private var pausedNanos = 0L
+    private var pausedAtRef = 0L                  // pausedNanos at the last recenter (GL thread)
+    private var stoppedAt = 0L                    // 0 = running (main thread)
+
     fun start() {
+        if (stoppedAt != 0L) {
+            pausedNanos += SystemClock.elapsedRealtimeNanos() - stoppedAt
+            stoppedAt = 0L
+        }
         sensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST) }
     }
 
-    fun stop() = sm.unregisterListener(this)
+    fun stop() {
+        sm.unregisterListener(this)
+        stoppedAt = SystemClock.elapsedRealtimeNanos()
+    }
 
     fun recenter() { recenterPending = true }
 
@@ -114,9 +128,11 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
             yaw0 = atan2(-g[2], g[8])
             ref = g
             tRef = nowNanos
+            pausedAtRef = pausedNanos
             recenterPending = false
         }
-        val drift = Math.toRadians(yawDriftDegPerSec.toDouble()).toFloat() * (nowNanos - tRef) * 1e-9f
+        val elapsed = driftElapsedNanos(nowNanos, tRef, pausedNanos - pausedAtRef)
+        val drift = Math.toRadians(yawDriftDegPerSec.toDouble()).toFloat() * elapsed * 1e-9f
         return recenteredHead(g, ref, yaw0, drift, fullRecenter)
     }
 
@@ -145,3 +161,7 @@ class HeadTracker(context: Context, private val displayRotation: Int) : SensorEv
     }
 
 }
+
+/** Time the drift has accumulated since the last recenter: wall time minus the time the sensors were stopped. */
+internal fun driftElapsedNanos(nowNanos: Long, tRef: Long, pausedSinceRef: Long): Long =
+    (nowNanos - tRef - pausedSinceRef).coerceAtLeast(0L)

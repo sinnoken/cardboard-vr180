@@ -178,7 +178,7 @@ and pitch and roll are locked by gravity. The magnetometer is deliberately not u
 - Coordinates: axes are remapped according to the screen rotation at Activity creation (`ROTATION_90`/`ROTATION_270`), then the Android world
   (east, north, up) is converted to the GL world (x = east, y = up, z = south; the eye looks along −z).
 - Recenter: on the next frame, the current yaw is recorded as `yaw0`, the full orientation as `ref`, and the drift timer origin `tRef` is reset.
-- Output (`tracking/Recenter.kt`, `drift = yawDriftDegPerSec·(now − tRef)`):
+- Output (`tracking/Recenter.kt`, `drift = yawDriftDegPerSec·(now − tRef − time stopped since tRef)`; while the Activity is paused the sensors are unregistered, and that time is not counted):
   - Horizontal only: `rotY(yaw0 + drift) · G`. Pitch and tilt are locked by gravity, and the horizon stays aligned with the real world.
   - Full orientation (`fullRecenter`): `refᵀ · rotY(drift) · G`. The orientation at recenter becomes straight ahead, so the image is upright even lying down or on your side;
     the horizon is no longer aligned with gravity, so recenter again after changing posture.
