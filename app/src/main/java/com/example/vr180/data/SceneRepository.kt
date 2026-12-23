@@ -1,10 +1,13 @@
 package com.example.vr180.data
 
+import android.util.Log
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VideoLayout
 import com.example.vr180.source.SidecarIo
 import com.example.vr180.source.SidecarRef
 import org.json.JSONObject
+
+private const val TAG = "SceneRepository"
 
 /**
  * Reads and writes a video's scene calibration (including its type): the sidecar file next to the video takes priority; the phone keeps a copy.
@@ -16,11 +19,19 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
     /** Result of setLayout. READ_ONLY: a readable sidecar file exists next to the video but cannot be written; playback still reads it, so the type did not change. */
     enum class LayoutResult { SAVED, PHONE_ONLY, READ_ONLY, READ_FAILED }
 
-    /** key: location of the sidecar file next to the video (the playback URL if there is none); also the key for the phone's copy. */
+    /**
+     * key: location of the sidecar file next to the video (the playback URL if there is none); also the key for the phone's copy.
+     * If the sidecar cannot be read, playback still starts with the phone's copy; the failure is logged, not shown.
+     */
     fun load(key: String, sidecar: SidecarRef?): SceneCalib? {
         val remote = sidecar?.let { sc ->
-            runCatching { sidecarIo.read(sc) }.getOrNull()
-                ?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
+            val text = try {
+                sidecarIo.read(sc)
+            } catch (e: Exception) {
+                Log.w(TAG, "reading the sidecar failed; using the phone's copy", e)
+                null
+            }
+            text?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
         }
         return remote ?: store.loadScene(key)
     }
