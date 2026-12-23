@@ -246,8 +246,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        tracker.start()   // Before the GL thread resumes, so its first frame already leaves the paused time out of drift
         glView.onResume()
-        tracker.start()
         goImmersive()
         ui.post(clock)
     }
@@ -789,7 +789,7 @@ class PlayerActivity : ComponentActivity() {
         if (started) return
         started = true
         tracker.recenter()
-        // Failed before start (e.g. NAS unreachable): the start page hid the error, so show the main menu with Retry instead of a black screen
+        // Failed before start (e.g. NAS unreachable): the start page has no Retry, so show the main menu with Retry instead of a black screen
         // (re-placed after the recenter, like the recenter key does)
         if (playerFailed) { menu.open(mainPage); replaceMenu = true } else closeMenu()
         runOnUiThread { player?.playWhenReady = true }
