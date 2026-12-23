@@ -1,6 +1,7 @@
 package com.example.vr180.smb
 
 import android.net.Uri
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.BaseDataSource
@@ -8,6 +9,7 @@ import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.TimeoutException
 import com.hierynomus.smbj.share.File as SmbFile
 
 /**
@@ -44,6 +46,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
             throw e
         } catch (e: Exception) {
             // Connection-refused and timeout IOExceptions must also be classified: if rethrown as-is, ExoPlayer treats them all as an "unknown I/O error"
+            Log.w(TAG, "open failed: ${dataSpec.uri}", e)
             throw DataSourceException(e, openErrorCode(e))
         }
         chunkLen = 0
@@ -79,6 +82,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
                 filled += r
             }
         } catch (e: Exception) {
+            Log.w(TAG, "read failed at $position: $uri", e)
             throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
         }
         chunkLen = filled
@@ -109,12 +113,14 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
                     PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
                 "STATUS_ACCESS_DENIED" in text || "STATUS_LOGON_FAILURE" in text ->
                     PlaybackException.ERROR_CODE_IO_NO_PERMISSION
-                generateSequence<Throwable>(e) { it.cause }.take(8).any { it is SocketTimeoutException } ->
+                // SocketTimeoutException: the port probe; TimeoutException: an smbj request that got no reply
+                generateSequence<Throwable>(e) { it.cause }.take(8).any { it is SocketTimeoutException || it is TimeoutException } ->
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 else -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
             }
         }
 
         const val CHUNK_SIZE = 2 * 1024 * 1024
+        private const val TAG = "SmbDataSource"
     }
 }
