@@ -442,7 +442,9 @@ class PlayerActivity : ComponentActivity() {
         }
         val l = object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(id: Int) = refresh()
-            override fun onInputDeviceRemoved(id: Int) = refresh()
+            // A controller that drops out mid-hold never sends key-up or a centered stick, so stop the repeat here.
+            // Main thread (registered with a null Handler from onCreate), the same thread ControllerInput runs on.
+            override fun onInputDeviceRemoved(id: Int) { input.cancel(); refresh() }
             override fun onInputDeviceChanged(id: Int) = refresh()
         }
         deviceListener = l

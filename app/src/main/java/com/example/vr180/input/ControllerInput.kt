@@ -73,7 +73,10 @@ class ControllerInput(
         fun has(s: Int) = (src and s) == s
         val isJoy = has(InputDevice.SOURCE_JOYSTICK) || has(InputDevice.SOURCE_GAMEPAD) ||
             has(InputDevice.SOURCE_DPAD)
-        if (!isJoy || e.action != MotionEvent.ACTION_MOVE) return false
+        if (!isJoy) return false
+        // The gesture was aborted (e.g. the device went away): treat it as the stick returning to center
+        if (e.action == MotionEvent.ACTION_CANCEL) { releaseAxes(); return true }
+        if (e.action != MotionEvent.ACTION_MOVE) return false
 
         val hx = e.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y)
@@ -94,8 +97,11 @@ class ControllerInput(
         return true
     }
 
+    /** Stop any repeat and forget the stick direction, so the next push counts as a new press. */
     fun cancel() {
         stopRepeat()
+        axisDirX = 0
+        axisDirY = 0
     }
 
     private fun dir(v: Float) = when {
@@ -106,6 +112,12 @@ class ControllerInput(
 
     private fun press(a: VrAction) { onAction(a, 0L); startRepeat(a) }
     private fun release(vararg a: VrAction) { repeating?.let { if (it in a) stopRepeat() } }
+
+    private fun releaseAxes() {
+        axisDirX = 0
+        axisDirY = 0
+        release(VrAction.LEFT, VrAction.RIGHT, VrAction.UP, VrAction.DOWN)
+    }
 
     private fun startRepeat(a: VrAction) {
         stopRepeat()
