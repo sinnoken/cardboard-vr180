@@ -30,6 +30,7 @@ class SmbErrorsTest {
         assertFalse(isConnectionLost(api(NtStatus.STATUS_ACCESS_DENIED)))
         assertFalse(isConnectionLost(TransportException(InterruptedException())))   // ExoPlayer cancelled the load
         assertFalse(isConnectionLost(SocketTimeoutException("connect timed out")))  // Port probe: NAS unreachable, retrying would only double the wait
+        assertFalse(isConnectionLost(java.net.ConnectException("Connection refused")))   // NAS off or wrong IP
         assertFalse(isConnectionLost(IOException("other")))
     }
 

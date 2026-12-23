@@ -6,6 +6,8 @@ import com.hierynomus.protocol.transport.TransportException
 import com.hierynomus.smbj.common.SMBRuntimeException
 import java.io.EOFException
 import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeoutException
@@ -26,6 +28,8 @@ private fun causes(e: Throwable) = generateSequence(e) { it.cause }.take(8)
  */
 internal fun isConnectionLost(e: Throwable): Boolean {
     if (causes(e).any { it is InterruptedException || (it is InterruptedIOException && it !is SocketTimeoutException) }) return false
+    // Could not reach the NAS at all (port probe): a retry would only make the user wait twice for the same error
+    if (causes(e).any { it is ConnectException || it is NoRouteToHostException }) return false
     return causes(e).any { t ->
         t is TransportException || t is SocketException || t is EOFException || t is TimeoutException ||
             (t is SMBApiException && t.status in LOST_STATUSES) ||

@@ -64,8 +64,11 @@ object SmbRepository {
     @Synchronized fun share(host: String, shareName: String): DiskShare {
         val c = conn ?: error("NAS connection not configured")
         check(host.equals(c.host, ignoreCase = true)) { "No credentials for $host" }
-        val live = connection?.takeIf { it.isConnected }
-        if (live != null) shares[shareName]?.let { if (it.isConnected) return it }
+        // A cached share we never closed that reports closed means smbj is already tearing the connection down
+        // (it closes shares first, then waits on replies for up to a minute), so do not keep using that connection.
+        val cached = shares[shareName]
+        val live = connection?.takeIf { it.isConnected && (cached == null || cached.isConnected) }
+        if (live != null && cached != null) return cached
 
         val cn = live ?: run {
             dropConnection()
@@ -88,7 +91,8 @@ object SmbRepository {
         val used = synchronized(this) { connection }
         return retryOnceIfConnectionLost({ e ->
             Log.w(TAG, "SMB connection lost, reconnecting", e)
-            synchronized(this) { if (connection === used || used == null) dropConnection() }
+            // Leave a connection another thread has just set up alone
+            synchronized(this) { if (connection === used || connection?.isConnected != true) dropConnection() }
         }, op)
     }
 
