@@ -580,7 +580,7 @@ class PlayerActivity : ComponentActivity() {
             // If it fails midway (overheating, transient error), resume from the same position rather than the start
             val pos = player?.currentPosition ?: 0L
             playVariant(variantIndex + 1, keepFrame = true)
-            if (pos > 0) player?.seekTo(pos)
+            if (pos > 0) seekTo(pos)
         } else {
             message = getString(R.string.player_no_variant_decodable, reason)
             playerFailed = true
@@ -598,9 +598,9 @@ class PlayerActivity : ComponentActivity() {
                 val pos = p.currentPosition
                 playerFailed = false; failedVariant = -1; message = ""
                 playVariant(variantIndex)
-                if (pos > 0) p.seekTo(pos)
+                if (pos > 0) seekTo(pos)
             }
-            playerEnded -> { p.seekTo(0); p.play() }
+            playerEnded -> { seekTo(0); p.play() }
             else -> togglePlay()
         }
     }
