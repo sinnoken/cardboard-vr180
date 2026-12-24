@@ -10,6 +10,7 @@ import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.SmbProfile
 import com.example.vr180.model.VideoLayout
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -258,8 +259,21 @@ class ProfileStore(context: Context) {
         writeFile(File(sceneDir, hash(key) + ".json"), s.toJson())
 
     private fun read(name: String) = readFile(File(dir, name))
-    private fun readFile(f: File): JSONObject? =
-        if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
+    private fun readFile(f: File): JSONObject? {
+        if (!f.exists()) return null
+        return try {
+            JSONObject(f.readText())
+        } catch (e: JSONException) {
+            // Keep the content: the next save would overwrite it. Log the class only, the message can quote the file (NAS passwords)
+            val kept = File(f.parentFile, f.name + ".corrupt")
+            val moved = f.renameTo(kept)
+            Log.w(TAG, "${f.name} is not valid JSON (${e.javaClass.simpleName}); kept as ${kept.name}: $moved")
+            null
+        } catch (e: IOException) {
+            Log.w(TAG, "reading ${f.name} failed", e)
+            null
+        }
+    }
 
     private fun write(name: String, o: JSONObject): Boolean = writeFile(File(dir, name), o)
 

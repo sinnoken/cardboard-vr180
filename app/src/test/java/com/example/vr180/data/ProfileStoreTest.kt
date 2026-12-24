@@ -82,6 +82,15 @@ class ProfileStoreTest {
         assertEquals("p", store.loadSmbProfiles().single().id)
     }
 
+    @Test fun corruptFileIsKeptAside() {
+        val dir = File(RuntimeEnvironment.getApplication().filesDir, "vr180")
+        File(dir, "connections.json").writeText("{ broken")
+        assertTrue(store.loadSmbProfiles().isEmpty())
+        store.saveSmbProfiles(listOf(SmbProfile("p")))
+        assertEquals("{ broken", File(dir, "connections.json.corrupt").readText())
+        assertEquals("p", store.loadSmbProfiles().single().id)
+    }
+
     @Test fun bookmarkOnMissingProfileFails() {
         val failed = runCatching { store.setSmbBookmark("gone", "Videos", saved = true) }.exceptionOrNull()
         assertTrue(failed is IOException)

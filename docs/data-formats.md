@@ -27,6 +27,7 @@ Code sources: `model/Profiles.kt` (fields and defaults), `data/ProfileStore.kt` 
 ### Reading
 
 - If the file does not exist, or its content is not a valid JSON object: the whole file is treated as missing and all fields use defaults.
+  Content that is not valid JSON is kept as `<file name>.corrupt` (replacing an earlier one), so the next save does not destroy it. The app never reads that file.
 - Missing field: uses that field's default (see the tables below).
 - Types: reads use Android `org.json`'s `optDouble`/`optBoolean`/`optString`.
   Numeric strings are converted to numbers, `"true"`/`"false"` (case-insensitive) are converted to booleans, and numbers read as strings are converted to text.
