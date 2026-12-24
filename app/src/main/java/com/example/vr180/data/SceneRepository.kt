@@ -65,7 +65,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
     }
 
     /**
-     * Changes only the video type and keeps the other calibration (used by long-press in the list; there is no user "Save" step, so it is stricter than load):
+     * Changes only the video type and keeps the other calibration (used by the video type menu in the list; there is no user "Save" step, so it is stricter than load):
      * if reading the sidecar file fails (as opposed to not existing), do not write, so defaults do not overwrite the existing calibration.
      */
     fun setLayout(key: String, sidecar: SidecarRef, layout: VideoLayout): LayoutResult {

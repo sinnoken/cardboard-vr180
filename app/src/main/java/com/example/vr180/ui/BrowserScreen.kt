@@ -46,6 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.example.vr180.PlayerActivity
 import com.example.vr180.R
@@ -336,7 +338,13 @@ private fun MenuHeading(text: String) {
 
 @Composable
 private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(label) }, leadingIcon = { Text(if (checked) "✓" else "") }, onClick = onClick)
+    DropdownMenuItem(
+        text = { Text(label) },
+        // Screen readers get the state from the item, not from the ✓
+        modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
+        leadingIcon = { Text(if (checked) "✓" else "", Modifier.clearAndSetSemantics {}) },
+        onClick = onClick,
+    )
 }
 
 @Composable

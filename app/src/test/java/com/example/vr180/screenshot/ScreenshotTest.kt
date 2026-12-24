@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -92,11 +94,15 @@ abstract class ScreenshotTest(private val lang: String) {
         captureScreen("browser_sort")
         // The open menu shows the direction too, so pick a sort that is only in the menu; the menu closes and the chip follows
         compose.onNodeWithText(text(R.string.ui_sort_size)).performClick()
-        compose.onNodeWithText(text(R.string.ui_sort_size), substring = true).assertExists()
+        val size = text(R.string.ui_sort_size)
+        compose.onNodeWithText("$size ↓", substring = true).performClick()   // Largest first by default
+        compose.onNodeWithText("$size ↓").performClick()                      // The same sort again flips the direction
+        compose.onNodeWithText("$size ↑", substring = true).assertExists()
 
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.ui_browser_filter_count, 1)).performClick()
         captureScreen("browser_filter")
-        compose.onNodeWithText(text(R.string.ui_type_vr)).performClick()
+        compose.onNodeWithText(text(R.string.ui_type_vr)).assertIsOff().performClick()
+        compose.onNodeWithText(text(R.string.ui_type_vr)).assertIsOn()   // Still open after a change
         compose.onNodeWithText("Family dinner").assertExists()   // Its type is not known, so every filter keeps it
         compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.ui_browser_filter_count, 2)).assertExists()
     }
@@ -104,6 +110,7 @@ abstract class ScreenshotTest(private val lang: String) {
     @Test fun browserTypeMenu() {
         show("Iceland trip vr") { BrowserScreen(DemoSource, store) }
         compose.onAllNodesWithContentDescription(text(R.string.ui_layout_title))[0].performClick()
+        compose.onNodeWithText(text(R.string.player_layout_auto)).assertIsOn()
         captureScreen("browser_type")
     }
 
