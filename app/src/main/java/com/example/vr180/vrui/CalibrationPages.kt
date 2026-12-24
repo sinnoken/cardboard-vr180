@@ -14,6 +14,16 @@ import com.example.vr180.render.VrRenderer
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
+/**
+ * Yaw and pitch (radians) with rotY(yaw)·rotX(pitch)·c = (0, 0, -1). There are two solutions; this is the one with the pitch within ±90°.
+ * The other one gives an upside-down picture when c points behind the video's own forward.
+ */
+internal fun yawPitchToFront(c: FloatArray): Pair<Float, Float> {
+    val r = sqrt(c[1] * c[1] + c[2] * c[2])
+    return if (c[2] <= 0f) atan2(c[0], r) to atan2(-c[1], -c[2])
+    else atan2(c[0], -r) to atan2(c[1], c[2])
+}
+
 /** What the calibration page needs from the playback view. All calls are on the GL thread only. */
 internal interface CalibrationHost {
     val renderer: VrRenderer
@@ -127,9 +137,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
         val g = M3.apply(host.lastHead, 0f, 0f, -1f)
         val c = M3.apply(M3.transpose(rs), g[0], g[1], g[2])
         val c1 = M3.apply(M3.rotZ(rad(s.rollDeg)), c[0], c[1], c[2])
-        val pitch = atan2(-c1[1], -c1[2])
-        val r = sqrt(c1[1] * c1[1] + c1[2] * c1[2])
-        val yaw = atan2(c1[0], r)
+        val (yaw, pitch) = yawPitchToFront(c1)
         renderer.scene = s.copy(yawDeg = deg(yaw), pitchDeg = deg(pitch))
         aiming = false
         menu.open(scenePage)
