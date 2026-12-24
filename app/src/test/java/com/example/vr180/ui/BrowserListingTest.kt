@@ -16,8 +16,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.net.ConnectException
 
+/** Robolectric only for android.util.Log (skipped folders are logged). */
+@RunWith(RobolectricTestRunner::class)
 class BrowserListingTest {
     private val big = SMALL_BYTES * 2
 
@@ -172,6 +177,21 @@ class BrowserListingTest {
         assertEquals(listOf(1, 2, 3, 4), progress)
         // Level 4 (beyond MAX_DEPTH = 3) is not read
         assertEquals(listOf("root", "A", "Bad", "A/B", "A/B/C"), tree.listed)
+    }
+
+    @Test fun scanStopsWhenTheNasGoesAway() {
+        var calls = 0
+        val source = object : FileSource by tree {
+            override fun list(dirId: String): List<FsEntry> {
+                calls++
+                if (dirId != "root") throw ConnectException("NAS off")
+                return listOf(folder("a"), folder("b"), folder("c"))
+            }
+        }
+        assertThrows(ConnectException::class.java) {
+            runBlocking { scan(source, "root", includeSubfolders = true) {} }
+        }
+        assertEquals(2, calls)   // Does not try the other folders
     }
 
     @Test fun scanFailsWhenCurrentFolderIsUnreadable() {

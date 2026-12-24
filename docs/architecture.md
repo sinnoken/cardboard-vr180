@@ -90,7 +90,7 @@ Cross-thread rules:
 1. `BrowserScreen` scans the directory (with subfolders included, breadth-first down to `MAX_DEPTH` levels) and collects only files whose extension is in
    `VIDEO_EXT` (both in `ui/BrowserListing.kt`; user-facing values in [the README's "Video list" and "File conventions"](../README.md#video-list)).
    Entries whose names start with `.` are excluded at listing time.
-   An unreadable subfolder is skipped and counted. If the current level cannot be read, the whole list shows an error.
+   An unreadable subfolder is skipped and counted. If the current level cannot be read, or the NAS connection is lost during the scan, the whole list shows an error.
    Only changing folders, toggling "Include subfolders", or retrying rescans. Sort and "Hide under 50 MB" apply to the in-memory scan result.
    Changing folders or options during a scan cancels the old scan; it is not shown as a read failure.
 2. Files with the same base name in the same folder are grouped into one video. Variants are sorted by resolution tag from high to low

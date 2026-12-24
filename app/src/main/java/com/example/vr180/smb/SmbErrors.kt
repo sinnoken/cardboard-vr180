@@ -10,6 +10,7 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeoutException
 
 /** NAS replies meaning our session or tree connect is gone on its side; a new connection fixes them. */
@@ -35,6 +36,11 @@ internal fun isConnectionLost(e: Throwable): Boolean {
             (t is SMBApiException && t.status in LOST_STATUSES) ||
             (t is SMBRuntimeException && t.message.orEmpty().endsWith("has already been closed"))
     }
+}
+
+/** Whether [e] means the NAS cannot be reached at all right now (port probe failed), so every other request would fail the same way. */
+internal fun isNasUnreachable(e: Throwable): Boolean = causes(e).any {
+    it is ConnectException || it is NoRouteToHostException || it is SocketTimeoutException || it is UnknownHostException
 }
 
 /** Runs [op]; if it fails because the connection was lost, calls [reset] and runs it once more (the second failure is thrown). */

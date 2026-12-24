@@ -1,9 +1,12 @@
 package com.example.vr180.ui
 
+import android.util.Log
 import com.example.vr180.data.ProfileStore.BrowseOptions
 import com.example.vr180.data.ProfileStore.BrowseSort
 import com.example.vr180.data.ProfileStore.VideoTypeEntry
 import com.example.vr180.player.Playlist
+import com.example.vr180.smb.isConnectionLost
+import com.example.vr180.smb.isNasUnreachable
 import com.example.vr180.source.FileSource
 import com.example.vr180.source.FsEntry
 import com.example.vr180.source.parseVariant
@@ -12,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive
 import java.time.Instant
 import java.time.ZoneId
+
+private const val TAG = "BrowserListing"
 
 internal val VIDEO_EXT = setOf("mp4", "mkv", "mov", "m4v", "ts", "webm")
 
@@ -67,8 +72,15 @@ internal fun CoroutineScope.scan(
     while (queue.isNotEmpty()) {
         ensureActive()
         val (id, path, depth) = queue.removeFirst()
-        // Failing to read the current level is an error; an unreadable subfolder (permission, disconnect) is skipped so the whole list does not fail.
-        val entries = if (depth == 0) source.list(id) else runCatching { source.list(id) }.getOrNull()
+        // Failing to read the current level is an error, and so is losing the NAS: every remaining folder would fail too, after a timeout each.
+        // A single unreadable subfolder (no permission) is skipped so the whole list does not fail.
+        val entries = try {
+            source.list(id)
+        } catch (e: Exception) {
+            if (depth == 0 || isConnectionLost(e) || isNasUnreachable(e)) throw e
+            Log.w(TAG, "skipping unreadable folder $path", e)
+            null
+        }
         if (entries == null) { skipped++; continue }
         ensureActive()
         onProgress(++scanned)
