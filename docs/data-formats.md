@@ -215,7 +215,7 @@ Last playback position of each video (for resume).
 | `items[].posMs` | number | Playback position (milliseconds) |
 | `items[].durMs` | number | Duration (milliseconds), `-1` when unknown |
 
-When written: before switching to the previous/next video, when the player goes to the background or closes, and at the end. Not written when the player has not started playing or is in an error state.
+When written: before switching to the previous/next video, when the player goes to the background or closes, and at the end. Not written before the user has started playback. After an error, the position where playback failed is written.
 When the position is not worth resuming (`worthResuming` in `player/PlayerMath.kt`; thresholds users see are in [the README's "Controls"](../README.md#controls)),
 the video's record is deleted instead of written. A missing or malformed file is treated as having no records.
 

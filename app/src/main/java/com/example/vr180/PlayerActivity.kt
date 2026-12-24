@@ -651,10 +651,13 @@ class PlayerActivity : ComponentActivity() {
         resumeSavedPosition()
     }
 
-    /** Main thread: remember where this video was watched up to (not saved if playback has not started or failed, so the existing record is not overwritten). */
+    /**
+     * Main thread: remember where this video was watched up to (not saved before playback has started, so the existing record is not overwritten).
+     * After an error the player still reports the position it failed at (or was going to resume from), so that is saved too.
+     */
     private fun saveCurrentPosition() {
         val p = player ?: return
-        if (!started || playerFailed) return
+        if (!started) return
         val key = sceneKey
         val pos = p.currentPosition
         val dur = p.duration.takeIf { it > 0 } ?: -1L
