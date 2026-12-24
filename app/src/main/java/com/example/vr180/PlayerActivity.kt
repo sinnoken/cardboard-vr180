@@ -789,8 +789,10 @@ class PlayerActivity : ComponentActivity() {
 
     /** Main thread. The screen stays on while watching (also paused), but not after the end or an error, when nobody may be looking. */
     private fun updateKeepScreenOn() {
-        if (playerEnded || playerFailed) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val on = !playerEnded && !playerFailed
+        if (on == (window.attributes.flags and flag != 0)) return   // Setting it again would lay out the window on every status update
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     /** Main thread. */
