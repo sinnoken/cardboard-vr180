@@ -8,7 +8,7 @@
     <string name="ui_screen_lenses">Viewer profiles</string>
     <string name="ui_screen_key_test">Controller test</string>
     <string name="ui_nav_back">‹ Back</string>
-    <string name="ui_error_logon_failure">Wrong username or password</string>
+    <string name="ui_error_logon_failure">Login refused: wrong username or password, or guest access is off</string>
     <string name="ui_error_account_disabled">This account is disabled or locked</string>
     <string name="ui_error_bad_share">Shared folder not found. Check the name</string>
     <string name="ui_error_access_denied">This account doesn\'t have permission to read</string>
@@ -17,7 +17,7 @@
     <string name="ui_error_timeout">The NAS isn\'t responding: the address may be wrong, the NAS may be off, or the phone and NAS aren\'t on the same network</string>
     <string name="ui_error_connect">Can\'t reach the NAS: check the address, make sure the NAS is on, and that the phone and NAS are on the same network</string>
     <string name="ui_error_file_not_found">File or folder not found</string>
-    <string name="ui_error_security">No access permission. Please choose this folder again</string>
+    <string name="ui_error_security">Access to this folder was lost. Remove it from Video sources and add it again</string>
     <string name="ui_error_folder_unreadable">Can\'t read the folder. Access may have been lost; remove it and add it again</string>
     <string name="ui_open">Open</string>
     <string name="ui_remove">Remove</string>
@@ -74,7 +74,7 @@
     <string name="ui_home_gyro_title">2. Gyro check (optional)</string>
     <string name="ui_home_gyro_detail">%1$s · Prediction %2$.0f ms. Do this if forward slowly drifts away while watching; otherwise just long-press the screen to recenter.</string>
     <string name="ui_home_lens_title">3. Viewer profiles (optional)</string>
-    <string name="ui_home_lens_default">In use: Cardboard defaults. You can skip this step. After putting on the viewer, fine-tune under “Lens calibration” in the player menu.</string>
+    <string name="ui_home_lens_default">In use: Cardboard defaults. You can skip this step. After putting on the viewer, fine-tune under “Settings › Lens calibration” in the player menu.</string>
     <string name="ui_home_lens_in_use">In use: %1$s</string>
     <string name="ui_home_lens_choose">Choose another profile</string>
     <string name="ui_home_lens_use_default">Use Cardboard defaults</string>
@@ -104,7 +104,7 @@
     <string name="ui_gyro_start">Start check</string>
     <string name="ui_gyro_prediction_title">Motion prediction</string>
     <string name="ui_gyro_prediction_desc">Extrapolates the view from your head speed to offset the delay between sensing and display. Increase it if the image lags behind when you turn your head; decrease it if the image overshoots and springs back when you stop.</string>
-    <string name="ui_lens_intro">This only picks a starting point. Wherever you start, fine-tune under “Lens calibration” in the player menu after putting on the viewer; the final accuracy is the same.</string>
+    <string name="ui_lens_intro">This only picks a starting point. Wherever you start, fine-tune under “Settings › Lens calibration” in the player menu after putting on the viewer; the final accuracy is the same.</string>
     <string name="ui_lens_use_default">Use Cardboard defaults</string>
     <string name="ui_lens_profiles">Profiles</string>
     <string name="ui_lens_preset_name">%1$s (preset)</string>

@@ -8,7 +8,7 @@
     <string name="ui_screen_lenses">眼鏡設定檔</string>
     <string name="ui_screen_key_test">控制器按鍵測試</string>
     <string name="ui_nav_back">‹ 返回</string>
-    <string name="ui_error_logon_failure">帳號或密碼錯誤</string>
+    <string name="ui_error_logon_failure">登入被拒：帳號或密碼錯誤，或 NAS 未開放訪客</string>
     <string name="ui_error_account_disabled">這個帳號被停用或鎖定</string>
     <string name="ui_error_bad_share">找不到這個共用資料夾，請確認名稱</string>
     <string name="ui_error_access_denied">這個帳號沒有權限讀取</string>
@@ -17,7 +17,7 @@
     <string name="ui_error_timeout">NAS 沒有回應：位址可能打錯、NAS 關機，或手機和 NAS 不在同一個網路</string>
     <string name="ui_error_connect">連不到 NAS：請確認位址、NAS 已開機，且手機和 NAS 在同一個網路</string>
     <string name="ui_error_file_not_found">找不到檔案或資料夾</string>
-    <string name="ui_error_security">沒有存取權限，請重新選擇這個資料夾</string>
+    <string name="ui_error_security">已失去這個資料夾的存取權限，請從影片來源移除後重新加入</string>
     <string name="ui_error_folder_unreadable">無法讀取資料夾，可能已失去存取權限，請移除後重新加入</string>
     <string name="ui_open">開啟</string>
     <string name="ui_remove">移除</string>
@@ -74,7 +74,7 @@
     <string name="ui_home_gyro_title">2. 陀螺儀檢測（選用）</string>
     <string name="ui_home_gyro_detail">%1$s · 預測 %2$.0f ms。看片時正前方會慢慢跑掉再做；平常長按畫面重新置中就好。</string>
     <string name="ui_home_lens_title">3. 眼鏡設定檔（可跳過）</string>
-    <string name="ui_home_lens_default">使用中：Cardboard 預設值，可直接跳過這步。戴上眼鏡後在播放選單的『鏡片校正』裡微調即可。</string>
+    <string name="ui_home_lens_default">使用中：Cardboard 預設值，可直接跳過這步。戴上眼鏡後在播放選單的『設定 › 鏡片校正』裡微調即可。</string>
     <string name="ui_home_lens_in_use">使用中：%1$s</string>
     <string name="ui_home_lens_choose">選其他設定檔</string>
     <string name="ui_home_lens_use_default">改用 Cardboard 預設值</string>
@@ -104,10 +104,10 @@
     <string name="ui_gyro_start">開始檢測</string>
     <string name="ui_gyro_prediction_title">延遲預測</string>
     <string name="ui_gyro_prediction_desc">依轉頭速度把畫面往前推算，抵銷感測到顯示之間的延遲。轉頭時若畫面「拖」在後面就調高，若轉頭停下時畫面會「衝過頭」再彈回就調低。</string>
-    <string name="ui_lens_intro">這裡只是選一個起點。不論從哪裡開始，戴上眼鏡後都要在播放選單的『鏡片校正』裡微調，最後的準確度一樣。</string>
+    <string name="ui_lens_intro">這裡只是選一個起點。不論從哪裡開始，戴上眼鏡後都要在播放選單的『設定 › 鏡片校正』裡微調，最後的準確度一樣。</string>
     <string name="ui_lens_use_default">使用 Cardboard 預設值</string>
     <string name="ui_lens_profiles">設定檔</string>
-    <string name="ui_lens_preset_name">%1$s（預設）</string>
+    <string name="ui_lens_preset_name">%1$s（內建）</string>
     <string name="ui_lens_detail">鏡片間距 %1$.1f · 螢幕到鏡片 %2$.1f · 中心 %3$s · k1 %4$.2f k2 %5$.2f</string>
     <string name="ui_lens_center_centered">置中</string>
     <string name="ui_preset_cardboard_default">Cardboard 預設值</string>

@@ -6,7 +6,7 @@
     <string name="player_cancel">Cancel</string>
     <string name="player_save">Save</string>
     <string name="player_reset_all">Reset all</string>
-    <string name="player_start_hint">Look straight ahead, then press any button or tap the screen to start. No controller: look at an item and tap; tap elsewhere to close the menu; long-press to recenter.</string>
+    <string name="player_start_hint">Put on the viewer, look straight ahead, then press any button or tap the screen to start. No controller: look at an item and tap; tap elsewhere to close the menu; long-press to recenter.</string>
     <string name="player_start">Start</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
@@ -50,15 +50,15 @@
     <string name="player_eyes_normal">Eyes: Normal</string>
     <string name="player_eyes_swapped">Eyes: Swapped</string>
     <string name="player_lens_profile">Profile: %1$s</string>
-    <string name="player_lens_hint_center">Centering: close one eye at a time. The rings\' center should sit in the middle of the lens, and the lens edge should cut off the same amount of the yellow frame on all four sides. Center too far left: move \'Horizontal offset\' right; too low: move \'Vertical position\' up. If one eye is high and the other low (phone is tilted), adjust \'Tilt\'.</string>
+    <string name="player_lens_hint_center">Centering: close one eye at a time. The rings\' center should sit in the middle of the lens, and the lens edge should cut off the same amount of the yellow frame on all four sides. Center too far left: move \'Horizontal\' right; too low: move \'Vertical\' up. If one eye is high and the other low (phone is tilted), adjust \'Tilt\'.</string>
     <string name="player_lens_hint_nonius">IPD: the left eye sees the top and left halves of the cross, the right eye the bottom and right halves. Adjust \'Lens separation\' until the two segments join into one straight line and the horizontal lines line up too; the yellow ring is a reference both eyes see.</string>
     <string name="player_lens_hint_grid">Distortion: look straight ahead and adjust k1 until the middle lines are straight, then look at the edges and adjust k2. Finally turn your head left and right; the grid should look pinned to a wall. If it follows your head or slides the opposite way, adjust \'Screen to lens\'.</string>
     <string name="player_pattern_center">Centering</string>
     <string name="player_pattern_nonius">IPD alignment</string>
     <string name="player_pattern_grid">Grid wall</string>
-    <string name="player_offset_x">Horizontal offset</string>
+    <string name="player_offset_x">Horizontal</string>
     <string name="player_tilt">Tilt</string>
-    <string name="player_vertical_position">Vertical position</string>
+    <string name="player_vertical_position">Vertical</string>
     <string name="player_reference_bottom">Reference: Bottom</string>
     <string name="player_reference_center">Reference: Center</string>
     <string name="player_reference_top">Reference: Top</string>

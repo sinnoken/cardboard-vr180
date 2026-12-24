@@ -3,7 +3,7 @@
 # VR180 Player (native Android)
 
 Plays 8K VR180 side-by-side videos from a NAS (SMB) or a local folder on the phone, viewed through a Cardboard-style viewer.
-Hardware decoding only. Gyro, lens, and scene calibration are all done in the app. Bluetooth controllers are supported.
+Hardware decoding only. Gyro, lens, and video calibration are all done in the app. Bluetooth controllers are supported.
 
 Requires Android 12 or later, a gyroscope, and OpenGL ES 3.0. The maximum playable resolution depends on the phone's hardware decoder.
 
@@ -41,7 +41,7 @@ All setup steps are optional and live under **⚙ Settings** at the top right of
    Later calibrations update this profile directly. If you mess it up, switch back to the defaults in Settings at any time.
 4. Play any video, open the menu › **Settings** › **Lens calibration** (do this wearing the viewer):
    - Centering (the first pattern when calibration opens): The phone is not always centered in the viewer, so you move the image instead of the phone.
-     Close one eye at a time. Adjust "Horizontal offset" and "Vertical position" so the center of the concentric circles sits in the middle of the lens, and the lens edge cuts off the same amount of the yellow frame on all four sides.
+     Close one eye at a time. Adjust "Horizontal" and "Vertical" so the center of the concentric circles sits in the middle of the lens, and the lens edge cuts off the same amount of the yellow frame on all four sides.
      If the center is high in one eye and low in the other, the phone is tilted in the viewer. Adjust "Tilt".
    - IPD alignment: Adjust "Lens separation" until the upper and lower halves of the cross form one straight line and the left and right halves line up.
    - Grid wall: Look straight ahead and adjust k1 until the lines are straight. Look at the edges and adjust k2. Finally, turn your head left and right. The grid should look pinned to a wall.
@@ -202,7 +202,7 @@ Same for NAS and local folders.
   - Grouping happens only within the same folder. A file with the same name and no tag (for example, `trip.mp4`) is also included, labeled "Original", and listed first (usually the highest-quality master; if it cannot be decoded, a tagged variant plays instead).
   - Whether a variant can be hardware-decoded is based on the capabilities the decoder declares. These are often more conservative than reality, so the lowest (or only) variant is tried even if it exceeds them.
     An error is shown only if it really cannot be decoded.
-- Scene calibration is stored next to the video in `trip.vr180.json` (shared by all variants and portable across phones). A copy is also kept on the phone.
+- Video calibration is stored next to the video in `trip.vr180.json` (shared by all variants and portable across phones). A copy is also kept on the phone.
   Playback reads the file next to the video first. If the folder is read-only, it is saved only on the phone.
 
 ## Known limitations
