@@ -24,6 +24,7 @@
     <string name="ui_delete">Delete</string>
     <string name="ui_retry">Retry</string>
     <string name="ui_save">Save</string>
+    <string name="ui_save_failed">Couldn\'t save. The phone\'s storage may be full.</string>
     <string name="ui_saved">Saved</string>
     <string name="ui_home_nas_title">NAS (SMB)</string>
     <string name="ui_home_host">Host (IP or name)</string>
@@ -47,8 +48,8 @@
     <string name="ui_type_vr">VR</string>
     <string name="ui_type_flat">2D</string>
     <string name="ui_layout_set">Video type set to %1$s</string>
-    <string name="ui_layout_set_phone_only">Video type set to %1$s (saved on this phone only; the video folder is read-only)</string>
-    <string name="ui_layout_read_only">Can\'t change the video type: the video folder is read-only and already has a calibration file for this video</string>
+    <string name="ui_layout_set_phone_only">Video type set to %1$s (saved on this phone only; couldn\'t save to the video folder)</string>
+    <string name="ui_layout_read_only">Couldn\'t change the video type: this video already has a calibration file in its folder, and it couldn\'t be written</string>
     <string name="ui_layout_read_failed">Can\'t read this video\'s calibration file, so the video type was not changed. Try again</string>
     <string name="ui_bookmark_add">Bookmark this folder</string>
     <string name="ui_bookmark_remove">Remove bookmark</string>

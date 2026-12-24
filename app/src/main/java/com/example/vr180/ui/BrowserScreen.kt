@@ -118,6 +118,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                 SceneRepository.LayoutResult.PHONE_ONLY -> R.string.ui_layout_set_phone_only
                 SceneRepository.LayoutResult.READ_ONLY -> R.string.ui_layout_read_only
                 SceneRepository.LayoutResult.READ_FAILED -> R.string.ui_layout_read_failed
+                SceneRepository.LayoutResult.FAILED -> R.string.ui_save_failed
             }
             Toast.makeText(context, context.getString(msg, label), Toast.LENGTH_LONG).show()
         }

@@ -120,6 +120,7 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var posMs = 0L
     @Volatile private var durMs = 0L
     @Volatile private var sceneLoaded = false
+    @Volatile private var sidecarUnread = false     // the calibration file next to the video could not be read, so it must not be overwritten
     @Volatile private var started = false           // before the user presses start with the glasses on, do not play and do not recenter
 
     private val ui = Handler(Looper.getMainLooper())
@@ -147,11 +148,8 @@ class PlayerActivity : ComponentActivity() {
         override val renderer: VrRenderer get() = this@PlayerActivity.renderer
         override val menu: VrMenu get() = this@PlayerActivity.menu
         override val lastHead: FloatArray get() = this@PlayerActivity.lastHead
-        override val sceneLoaded: Boolean get() = this@PlayerActivity.sceneLoaded
-        override fun postMessage(text: String) {
-            message = text
-            runOnUiThread { refreshStatus() }
-        }
+        override fun editScene(edit: () -> Unit) = this@PlayerActivity.editScene(edit)
+        override fun postMessage(text: String) = this@PlayerActivity.postMessage(text)
         override fun saveScene(s: SceneCalib) = this@PlayerActivity.saveScene(s)
         override fun saveLens(l: LensProfile) { io.execute { store.upsertActive(l) } }
         override fun backToMain() = this@PlayerActivity.backToMain()
@@ -191,7 +189,8 @@ class PlayerActivity : ComponentActivity() {
         }
         videoType = VideoTypeDetector(store, io, renderer, object : VideoTypeHost {
             override val videoTitle: String get() = this@PlayerActivity.videoTitle
-            override val sceneLoaded: Boolean get() = this@PlayerActivity.sceneLoaded
+            // The phone's copy alone does not tell which type is set for this video
+            override val sceneLoaded: Boolean get() = this@PlayerActivity.sceneLoaded && !sidecarUnread
             override val sceneKey: String get() = this@PlayerActivity.sceneKey
             override fun refreshStatus() = this@PlayerActivity.refreshStatus()
         })
@@ -603,6 +602,8 @@ class PlayerActivity : ComponentActivity() {
             playerFailed -> {
                 val pos = p.currentPosition
                 playerFailed = false; failedVariant = -1; message = ""
+                // The NAS may be back: get this video's calibration too, unless it is being edited right now
+                if (sidecarUnread) glView.queueEvent { if (!calib.isCalibPage(menu.page)) reloadScene() }
                 playVariant(variantIndex)
                 if (pos > 0) seekTo(pos)
             }
@@ -646,7 +647,7 @@ class PlayerActivity : ComponentActivity() {
         videoTitle = item.title
         videoType.autoFromName()
         failedVariant = -1; playerFailed = false; playerEnded = false; message = ""
-        sceneLoaded = false
+        sceneLoaded = false; sidecarUnread = false
         loadScene()
         playVariant(0, keepFrame = true)
         resumeSavedPosition()
@@ -713,6 +714,12 @@ class PlayerActivity : ComponentActivity() {
         refreshStatus()
     }
 
+    /** Any thread: show a message in the status line. */
+    private fun postMessage(text: String) {
+        message = text
+        runOnUiThread { refreshStatus() }
+    }
+
     private fun refreshStatus() {
         val label = variantLabel(labels.getOrElse(variantIndex) { "" })
         // Most important first: the control bar status shows at most 2 lines, and the rest is cut off
@@ -721,6 +728,7 @@ class PlayerActivity : ComponentActivity() {
             // Time is shown on the control bar's progress bar, so it is not repeated here
             val parts = ArrayList<String>()
             if (buffering) parts += getString(R.string.player_status_loading)
+            if (sidecarUnread) parts += getString(R.string.player_status_scene_unread)
             if (label.isNotBlank()) parts += getString(R.string.player_status_variant, label, variantIndex + 1, uris.size)
             parts += videoSize
             parts += getString(R.string.player_status_decoder, decoderName)
@@ -739,18 +747,42 @@ class PlayerActivity : ComponentActivity() {
 
     private val sceneKey get() = sidecar?.key ?: uris.first()
 
-    /** Main thread. The position is taken when queued: if the NAS is slow and the video changes before reading finishes, the old video's calibration is not applied to the new one. */
-    private fun loadScene() {
+    /** Main thread. The position is taken when queued: if the NAS is slow and the video changes before reading finishes, the old video's calibration is not applied to the new one. [then] runs on the io thread after a finished read. */
+    private fun loadScene(then: () -> Unit = {}) {
         val key = sceneKey
         val sc = sidecar
         io.execute {
             if (key != sceneKey) return@execute   // Already skipped past: do not make the current video wait for this read
-            val s = scenes.load(key, sc) ?: SceneCalib()
+            val loaded = scenes.load(key, sc)
             if (key != sceneKey) return@execute
-            renderer.scene = s
+            renderer.scene = loaded.scene ?: SceneCalib()
+            sidecarUnread = loaded.sidecarUnread
             sceneLoaded = true
             videoType.rememberAutoTypeNow()
+            if (message == getString(R.string.player_scene_loading)) message = ""
             runOnUiThread { refreshStatus() }
+            then()
+        }
+    }
+
+    /** GL thread: read the calibration again after a failed read. Edits wait until it is done (sceneLoaded). */
+    private fun reloadScene(then: () -> Unit = {}) {
+        sceneLoaded = false
+        runOnUiThread { loadScene(then) }
+    }
+
+    /**
+     * GL thread, from the settings page: runs [edit] once this video's calibration is known.
+     * After a failed read it reads again first, because saving an edit made without seeing the file next to the video would overwrite it.
+     * If that fails too, the edit starts from the phone's copy and saveScene leaves the file alone.
+     */
+    private fun editScene(edit: () -> Unit) {
+        if (sceneLoaded && !sidecarUnread) { edit(); return }
+        postMessage(getString(R.string.player_scene_loading))
+        if (!sceneLoaded) return
+        val key = sceneKey
+        reloadScene {
+            glView.queueEvent { if (key == sceneKey && menu.visible && menu.page === settingsPage) edit() }
         }
     }
 
@@ -758,11 +790,13 @@ class PlayerActivity : ComponentActivity() {
     private fun saveScene(s: SceneCalib) {
         val key = sceneKey
         val sc = sidecar
+        val unread = sidecarUnread
         io.execute {
-            message = getString(when (scenes.save(key, sc, s)) {
+            message = getString(when (scenes.save(key, sc, s, unread)) {
                 SceneRepository.Saved.PHONE -> R.string.player_scene_saved_phone
                 SceneRepository.Saved.BOTH -> R.string.player_scene_saved_both
                 SceneRepository.Saved.PHONE_ONLY -> R.string.player_scene_saved_phone_only
+                SceneRepository.Saved.FAILED -> R.string.player_save_failed
             })
             runOnUiThread { refreshStatus() }
         }
@@ -910,13 +944,7 @@ class PlayerActivity : ComponentActivity() {
     private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
 
     /** GL thread: cycle to the next video type and save it; the theater screen is reset to straight ahead (recenter). */
-    private fun cycleLayout() {
-        // If this video's calibration has not been read yet, changing it would overwrite the calibration next to the video when saved
-        if (!sceneLoaded) {
-            message = getString(R.string.player_scene_loading)
-            runOnUiThread { refreshStatus() }
-            return
-        }
+    private fun cycleLayout() = editScene {
         val s = renderer.scene.copy(layout = renderer.scene.layout.next())
         renderer.scene = s
         if (s.layout.effective(renderer.autoLayout).isTheater) tracker.recenter()

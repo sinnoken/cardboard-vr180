@@ -24,6 +24,7 @@
     <string name="ui_delete">刪除</string>
     <string name="ui_retry">重試</string>
     <string name="ui_save">儲存</string>
+    <string name="ui_save_failed">儲存失敗，手機儲存空間可能已滿。</string>
     <string name="ui_saved">已儲存</string>
     <string name="ui_home_nas_title">NAS 連線（SMB）</string>
     <string name="ui_home_host">主機（IP 或名稱）</string>
@@ -48,7 +49,7 @@
     <string name="ui_type_flat">2D</string>
     <string name="ui_layout_set">影片類型已設為%1$s</string>
     <string name="ui_layout_set_phone_only">影片類型已設為%1$s（影片資料夾無法寫入，只存在這支手機）</string>
-    <string name="ui_layout_read_only">無法變更影片類型：影片資料夾是唯讀的，而且已經有這支影片的校正檔</string>
+    <string name="ui_layout_read_only">無法變更影片類型：影片資料夾已經有這支影片的校正檔，而且無法寫入</string>
     <string name="ui_layout_read_failed">讀不到這支影片的校正檔，影片類型沒有變更，請再試一次</string>
     <string name="ui_bookmark_add">將此資料夾加入書籤</string>
     <string name="ui_bookmark_remove">移除書籤</string>

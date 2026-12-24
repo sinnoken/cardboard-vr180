@@ -14,35 +14,54 @@ private const val TAG = "SceneRepository"
  * Shared by the player and the list screen; the rules live only here. Does I/O, so call it on a background thread.
  */
 class SceneRepository(private val store: ProfileStore, private val sidecarIo: SidecarIo) {
-    enum class Saved { PHONE, BOTH, PHONE_ONLY }
+    /** FAILED: saved nowhere (phone storage full and no writable sidecar). */
+    enum class Saved { PHONE, BOTH, PHONE_ONLY, FAILED }
+
+    /** scene is null when nothing is stored. sidecarUnread: a sidecar may exist but could not be read, so it must not be overwritten. */
+    class Loaded(val scene: SceneCalib?, val sidecarUnread: Boolean)
 
     /** Result of setLayout. READ_ONLY: a readable sidecar file exists next to the video but cannot be written; playback still reads it, so the type did not change. */
-    enum class LayoutResult { SAVED, PHONE_ONLY, READ_ONLY, READ_FAILED }
+    enum class LayoutResult { SAVED, PHONE_ONLY, READ_ONLY, READ_FAILED, FAILED }
 
     /**
      * key: location of the sidecar file next to the video (the playback URL if there is none); also the key for the phone's copy.
-     * If the sidecar cannot be read, playback still starts with the phone's copy; the failure is logged, not shown.
+     * If the sidecar cannot be read, playback still starts with the phone's copy and the result says so.
      */
-    fun load(key: String, sidecar: SidecarRef?): SceneCalib? {
+    fun load(key: String, sidecar: SidecarRef?): Loaded {
+        var unread = false
         val remote = sidecar?.let { sc ->
             val text = try {
                 sidecarIo.read(sc)
             } catch (e: Exception) {
                 Log.w(TAG, "reading the sidecar failed; using the phone's copy", e)
+                unread = true
                 null
             }
             text?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
         }
-        return remote ?: store.loadScene(key)
+        return Loaded(remote ?: store.loadScene(key), unread)
     }
 
-    /** Always saved on the phone; returns PHONE_ONLY when the sidecar file next to the video cannot be written (read-only location). */
-    fun save(key: String, sidecar: SidecarRef?, s: SceneCalib): Saved {
-        store.saveScene(key, s)
+    /**
+     * Always saved on the phone; returns PHONE_ONLY when the sidecar file next to the video cannot be written (read-only location, NAS gone)
+     * or, with [sidecarUnread], is left alone because its content is unknown.
+     */
+    fun save(key: String, sidecar: SidecarRef?, s: SceneCalib, sidecarUnread: Boolean = false): Saved {
+        val onPhone = store.saveScene(key, s)
         store.saveManualType(key, s.layout)
-        if (sidecar == null) return Saved.PHONE
-        return runCatching { sidecarIo.write(sidecar, s.toJson().toString(2)) }
-            .fold({ Saved.BOTH }, { Saved.PHONE_ONLY })
+        if (sidecar != null && !sidecarUnread) {
+            try {
+                sidecarIo.write(sidecar, s.toJson().toString(2))
+                return Saved.BOTH
+            } catch (e: Exception) {
+                Log.w(TAG, "writing the sidecar failed", e)
+            }
+        }
+        return when {
+            !onPhone -> Saved.FAILED
+            sidecar == null -> Saved.PHONE
+            else -> Saved.PHONE_ONLY
+        }
     }
 
     /**
@@ -53,6 +72,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
         val text = try {
             sidecarIo.read(sidecar)
         } catch (e: Exception) {
+            Log.w(TAG, "reading the sidecar failed; the type is not changed", e)
             return LayoutResult.READ_FAILED
         }
         val remote = text?.let { runCatching { SceneCalib.fromJson(JSONObject(it)) }.getOrNull() }
@@ -63,6 +83,7 @@ class SceneRepository(private val store: ProfileStore, private val sidecarIo: Si
                 store.saveManualType(key, remote.layout)
                 LayoutResult.READ_ONLY
             } else LayoutResult.PHONE_ONLY
+            Saved.FAILED -> LayoutResult.FAILED
             else -> LayoutResult.SAVED
         }
     }

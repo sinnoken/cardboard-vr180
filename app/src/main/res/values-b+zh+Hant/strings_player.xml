@@ -73,6 +73,7 @@
     <string name="player_status_decoder">解碼器 %1$s</string>
     <string name="player_status_controller">控制器：%1$s</string>
     <string name="player_status_scene_applied">已套用這支影片的校正</string>
+    <string name="player_status_scene_unread">讀不到校正檔</string>
     <string name="player_variant_original">原檔</string>
     <string name="player_this_variant">此版本</string>
     <string name="player_not_connected">未連線</string>
@@ -99,7 +100,8 @@
     <string name="player_volume">音量 %1$d / %2$d</string>
     <string name="player_scene_saved_phone">這支影片的校正已存在手機</string>
     <string name="player_scene_saved_both">這支影片的校正已存到手機與影片資料夾</string>
-    <string name="player_scene_saved_phone_only">影片資料夾無法寫入，校正只存在手機</string>
+    <string name="player_scene_saved_phone_only">無法存到影片資料夾，校正只存在手機；資料夾裡若已有校正檔，仍會優先使用</string>
+    <string name="player_save_failed">儲存失敗，手機儲存空間可能已滿。</string>
     <string name="player_scene_loading">這支影片的校正還在讀取，請稍候再試</string>
     <string name="player_calib_discarded">校正沒有儲存，已還原</string>
 </resources>

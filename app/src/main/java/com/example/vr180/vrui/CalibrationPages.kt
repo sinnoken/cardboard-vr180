@@ -20,8 +20,8 @@ internal interface CalibrationHost {
     val menu: VrMenu
     /** Head direction of the most recent frame. */
     val lastHead: FloatArray
-    /** Whether this video's scene calibration has finished reading. */
-    val sceneLoaded: Boolean
+    /** Runs [edit] once this video's scene calibration is known; shows a message while it is still being read. */
+    fun editScene(edit: () -> Unit)
     /** Show a message in the status line (the status line is redrawn on the main thread). */
     fun postMessage(text: String)
     fun saveScene(s: SceneCalib)
@@ -61,11 +61,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
 
     // ---- This video's calibration (scene calibration) ----
 
-    fun openScene() {
-        if (!host.sceneLoaded) {
-            host.postMessage(context.getString(R.string.player_scene_loading))
-            return
-        }
+    fun openScene() = host.editScene {
         sceneBeforeEdit = renderer.scene
         renderer.guide = true
         menu.open(scenePage)
