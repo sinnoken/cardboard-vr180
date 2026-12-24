@@ -144,7 +144,7 @@ internal class CalibrationPages(private val context: Context, private val host: 
         menu.placeInFront(host.lastHead, CALIB_PANEL_PITCH)
     }
 
-    private val sceneAdvancedPage: MenuPage by lazy {
+    val sceneAdvancedPage: MenuPage by lazy {
         MenuPage(
             title = { context.getString(R.string.player_scene_advanced_title) },
             hint = { context.getString(R.string.player_scene_advanced_hint) },

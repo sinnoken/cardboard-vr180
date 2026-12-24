@@ -23,7 +23,8 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 |---|---|
 | `MainActivity.kt` | Hosts the Compose screens, switched by the `Screen` enum (no navigation library). Back goes to `Screen.parent`: pages under Settings return to Settings, the others to the home screen. Captures all input events while the controller test page is open |
 | `ui/HomeScreen.kt`, `ui/SmbEditScreen.kt`, `ui/SettingsScreen.kt` | Home: video sources (NAS connections and local folders). NAS connection page with local-network search. Settings: the optional setup pages |
-| `PlayerActivity.kt` | VR playback screen: creates ExoPlayer and GLSurfaceView, input dispatch, the start page, control bar and VR settings page, scene calibration read/write. Owns the playback state and hands narrow host interfaces to the classes below |
+| `PlayerActivity.kt` | VR playback screen: creates ExoPlayer and GLSurfaceView, input dispatch, scene calibration read/write. Owns the playback state and hands narrow host interfaces to the classes below |
+| `vrui/PlayerPages.kt` | Start page, control bar and VR settings page (`PlayerPagesHost` lists what they show and call). GL thread only |
 | `vrui/CalibrationPages.kt` | Lens calibration and video calibration pages (`CalibrationHost` lists what they need from the player). GL thread only |
 | `player/VideoTypeDetector.kt` | Runs the automatic video type detection during playback (rules in `source/VideoTypeRules.kt`) and keeps the list's type records in sync (`VideoTypeHost`) |
 | `model/Profiles.kt` | `LensProfile`, `DeviceCalib`, `SceneCalib`, `SmbConnection`, `SmbProfile`, and their JSON conversion |

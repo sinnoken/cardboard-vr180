@@ -62,14 +62,12 @@ import com.example.vr180.tracking.HeadTracker
 import com.example.vr180.ui.friendlyErrorRes
 import com.example.vr180.vrui.CalibrationHost
 import com.example.vr180.vrui.CalibrationPages
-import com.example.vr180.vrui.Icon
-import com.example.vr180.vrui.MenuItem
 import com.example.vr180.vrui.MenuPage
 import com.example.vr180.vrui.NavAction
-import com.example.vr180.vrui.PageStyle
+import com.example.vr180.vrui.PlayerPages
+import com.example.vr180.vrui.PlayerPagesHost
 import com.example.vr180.vrui.VrMenu
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 
 /**
  * VR player. Thread roles:
@@ -165,6 +163,34 @@ class PlayerActivity : ComponentActivity() {
         }
         override fun backToMain() = this@PlayerActivity.backToMain()
     })
+
+    private val pages = PlayerPages(this, object : PlayerPagesHost {
+        override val renderer: VrRenderer get() = this@PlayerActivity.renderer
+        override val menu: VrMenu get() = this@PlayerActivity.menu
+        override val calib: CalibrationPages get() = this@PlayerActivity.calib
+        override val videoTitle: String get() = this@PlayerActivity.videoTitle
+        override val message: String get() = this@PlayerActivity.message
+        override val posMs: Long get() = this@PlayerActivity.posMs
+        override val durMs: Long get() = this@PlayerActivity.durMs
+        override val playing: Boolean get() = this@PlayerActivity.playing
+        override val playerFailed: Boolean get() = this@PlayerActivity.playerFailed
+        override val playerEnded: Boolean get() = this@PlayerActivity.playerEnded
+        override val fullRecenter: Boolean get() = tracker.fullRecenter
+        override fun hasNeighbor(d: Int): Boolean = this@PlayerActivity.hasNeighbor(d)
+        override fun startPlayback() = this@PlayerActivity.startPlayback()
+        override fun playButton() = runOnUiThread { this@PlayerActivity.playButton() }
+        override fun seekBy(ms: Long) = runOnUiThread { this@PlayerActivity.seekBy(ms) }
+        override fun seekTo(ms: Long) = runOnUiThread { this@PlayerActivity.seekTo(ms) }
+        override fun switchVideo(d: Int) = runOnUiThread { this@PlayerActivity.switchVideo(d) }
+        override fun recenter() { tracker.recenter(); replaceMenu = true }
+        override fun toggleFullRecenter() = this@PlayerActivity.toggleFullRecenter()
+        override fun cycleLayout() = this@PlayerActivity.cycleLayout()
+        override fun closeMenu() = this@PlayerActivity.closeMenu()
+        override fun finish() = runOnUiThread { this@PlayerActivity.finish() }
+    })
+    private val startPage: MenuPage get() = pages.startPage
+    private val mainPage: MenuPage get() = pages.mainPage
+    private val settingsPage: MenuPage get() = pages.settingsPage
 
     // ------------------------------------------------------------------ Lifecycle
 
@@ -785,7 +811,7 @@ class PlayerActivity : ComponentActivity() {
             if (::renderer.isInitialized && renderer.scene.isCalibrated) parts += getString(R.string.player_status_scene_applied)
             if (::renderer.isInitialized) {
                 val eff = renderer.scene.layout.effective(renderer.autoLayout)
-                if (eff != VideoLayout.VR180) parts += layoutLabel(eff)
+                if (eff != VideoLayout.VR180) parts += getString(eff.labelRes)
             }
             append(parts.filter { it.isNotBlank() }.joinToString(" · "))
         }
@@ -865,18 +891,6 @@ class PlayerActivity : ComponentActivity() {
         calib.aiming = false
     }
 
-    // ---- Before start: put the glasses on, recenter, then start playback ----
-
-    private val startPage: MenuPage by lazy {
-        MenuPage(
-            title = { videoTitle.ifBlank { getString(R.string.player_app_title) } },
-            hint = { getString(R.string.player_start_hint) },
-            rows = listOf(listOf(MenuItem.Button({ getString(R.string.player_start) }) { startPlayback() })),
-            onBack = { runOnUiThread { finish() } },
-            showStatus = true,
-        )
-    }
-
     /** GL thread. */
     private fun startPlayback() {
         if (started) return
@@ -888,110 +902,7 @@ class PlayerActivity : ComponentActivity() {
         runOnUiThread { player?.playWhenReady = true }
     }
 
-    // ---- Main menu: like a normal player's bottom control bar, with only what is used every time you watch ----
-
     private fun hasNeighbor(d: Int) = playlistIndex >= 0 && (playlistIndex + d) in Playlist.items.indices
-
-    private val mainPage: MenuPage by lazy {
-        MenuPage(
-            title = { videoTitle.ifBlank { getString(R.string.player_app_title) } },
-            hint = { "" },
-            rows = listOf(
-                listOf(
-                    MenuItem.Seek(
-                        label = { fmtTime(posMs) + " / " + if (durMs > 0) fmtTime(durMs) else "--:--" },
-                        fraction = { if (durMs > 0) posMs.toFloat() / durMs else -1f },
-                        step = { d -> runOnUiThread { seekBy(d * 10_000L) } },
-                        seekTo = { f ->
-                            val dur = durMs
-                            if (dur > 0) runOnUiThread { seekTo((f * dur).toLong()) }
-                        },
-                    ),
-                ),
-                listOf(
-                    MenuItem.IconButton({ Icon.PREV }, { getString(R.string.player_prev_video) }, { hasNeighbor(-1) }) {
-                        runOnUiThread { switchVideo(-1) }
-                    },
-                    MenuItem.IconButton({ Icon.REWIND }, { getString(R.string.player_seek_back_10s) }) {
-                        runOnUiThread { seekBy(-10_000) }
-                    },
-                    MenuItem.IconButton(
-                        icon = {
-                            when {
-                                playerFailed || playerEnded -> Icon.REPLAY
-                                playing -> Icon.PAUSE
-                                else -> Icon.PLAY
-                            }
-                        },
-                        label = {
-                            when {
-                                playerFailed -> getString(R.string.player_retry)
-                                playerEnded -> getString(R.string.player_replay)
-                                playing -> getString(R.string.player_pause)
-                                else -> getString(R.string.player_play)
-                            }
-                        },
-                    ) { runOnUiThread { playButton() } },
-                    MenuItem.IconButton({ Icon.FORWARD }, { getString(R.string.player_seek_fwd_10s) }) {
-                        runOnUiThread { seekBy(10_000) }
-                    },
-                    MenuItem.IconButton({ Icon.NEXT }, { getString(R.string.player_next_video) }, { hasNeighbor(1) }) {
-                        runOnUiThread { switchVideo(1) }
-                    },
-                    MenuItem.IconButton(
-                        { Icon.ZOOM_OUT },
-                        { getString(R.string.player_zoom_out, (renderer.videoZoom * 100).roundToInt()) },
-                        { renderer.videoZoom > VrRenderer.VIDEO_ZOOM_MIN },
-                    ) { renderer.adjustVideoZoom(-VrRenderer.VIDEO_ZOOM_STEP) },
-                    MenuItem.IconButton(
-                        { Icon.ZOOM_IN },
-                        { getString(R.string.player_zoom_in, (renderer.videoZoom * 100).roundToInt()) },
-                        { renderer.videoZoom < VrRenderer.VIDEO_ZOOM_MAX },
-                    ) { renderer.adjustVideoZoom(VrRenderer.VIDEO_ZOOM_STEP) },
-                    MenuItem.IconButton({ Icon.RECENTER }, { getString(R.string.player_recenter) }) {
-                        tracker.recenter(); replaceMenu = true
-                    },
-                    MenuItem.IconButton({ Icon.SETTINGS }, { getString(R.string.player_settings) }) {
-                        menu.open(settingsPage)
-                    },
-                    MenuItem.IconButton({ Icon.EXIT }, { getString(R.string.player_exit) }) {
-                        runOnUiThread { finish() }
-                    },
-                ),
-            ),
-            onBack = { closeMenu() },
-            showStatus = true,
-            style = PageStyle.BAR,
-            // The progress bar is cell 0 and the play button is the 3rd item in the icon row: pressing OK right after opening the menu still play/pauses
-            initialFocus = 3,
-        )
-    }
-
-    private val settingsPage: MenuPage by lazy {
-        MenuPage(
-            title = { getString(R.string.player_settings_title) },
-            // Only the message, not the whole status line: the text area has five lines and the hint needs four
-            hint = { listOf(message, getString(R.string.player_settings_hint)).filter { it.isNotBlank() }.joinToString("\n") },
-            rows = listOf(
-                listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { calib.openLens() }),
-                listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { calib.openScene() }),
-                listOf(MenuItem.Button({
-                    val l = renderer.scene.layout
-                    if (l == VideoLayout.AUTO) getString(R.string.player_video_type_auto, layoutLabel(renderer.autoLayout))
-                    else getString(R.string.player_video_type, layoutLabel(l))
-                }) {
-                    cycleLayout()
-                }),
-                listOf(MenuItem.Button({
-                    getString(if (tracker.fullRecenter) R.string.player_recenter_full else R.string.player_recenter_horizontal)
-                }) { toggleFullRecenter() }),
-                listOf(MenuItem.Button({ getString(R.string.player_back) }) { menu.open(mainPage) }),
-            ),
-            onBack = { menu.open(mainPage) },
-        )
-    }
-
-    private fun layoutLabel(l: VideoLayout): String = getString(l.labelRes)
 
     /** GL thread: cycle to the next video type and save it; the theater screen is reset to straight ahead (recenter). */
     private fun cycleLayout() = editScene {

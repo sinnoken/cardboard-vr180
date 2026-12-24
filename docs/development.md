@@ -67,7 +67,7 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 
 ## Unit tests
 
-`app/src/test/` holds JVM unit tests (JUnit 4). Apart from the screenshot tests in `screenshot/` (below), they cover pure logic that needs no Android runtime:
+`app/src/test/` holds JVM unit tests (JUnit 4). Apart from the screenshot tests in `screenshot/` (below), they cover logic without UI (some run on Robolectric for Android classes):
 
 - Player calculations (seek distance, repeat steps, time format, angle conversion, lens vertical position): `player/PlayerMath.kt`.
 - Resolution tags in file names and variant priority: `source/VariantNames.kt`.
@@ -75,6 +75,10 @@ The APK is written to `app/build/outputs/apk/debug/`. When a local build passes 
 - Round-trip JSON conversion of profiles and defaults for missing fields: `model/Profiles.kt`.
 - Browse options, type records, saved positions and bookmarks (newest first, cap, manual type wins): `data/ProfileStore.kt`.
 - Video list scan, variant grouping, sorting and filters: `ui/BrowserListing.kt`.
+- Reading and saving scene calibration when the file next to the video is out of reach: `data/SceneRepository.kt`.
+- SMB error classification and the single retry: `smb/SmbErrors.kt`.
+- Stick and key repeat: `input/ControllerInput.kt`.
+- Gyro check line fit, visible lens area, "Set forward" angles: `tracking/DriftMeter.kt`, `render/LensArea.kt`, `vrui/CalibrationPages.kt`.
 - Video type rules (projection, file name words, frame shape): `source/VideoTypeRules.kt`.
 - Recentering and drift compensation: `tracking/Recenter.kt`.
 - Start folder and parents of a bookmarked NAS folder: `source/FileSource.kt`.
@@ -85,6 +89,9 @@ The `org.json` in android.jar is only a stub, so the tests depend on `org.json:j
 
 `app/src/test/java/com/example/vr180/screenshot/ScreenshotTest.kt` renders phone screens (home, video list, NAS connection, settings, screen calibration)
 with demo data in English and Traditional Chinese, on the JVM with Robolectric native graphics and Roborazzi, on a Pixel 5 sized screen.
+
+`VrMenuScreenshotTest.kt` in the same folder saves the VR menu pages (`*_vr_*.png`) the same way: `VrMenu` draws each page on a bitmap, so layout and cut-off text can be
+checked without a headset. How large and sharp the panel looks in space, and gaze control, still need a device.
 
 - CI runs them with `-Proborazzi.test.record=true` and uploads the PNGs as the artifact `screenshots`. Download it to check layouts before testing on a device.
 - `docs/screenshots/` holds the images the READMEs show. After a UI change, copy the matching files from the latest `screenshots` artifact there.
