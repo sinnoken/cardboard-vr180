@@ -402,7 +402,8 @@ class VrMenu {
         val p = page ?: return
         if (p.style == PageStyle.BAR) { drawBar(p); return }
         canvas.drawRoundRect(RectF(0f, 0f, bmpW.toFloat(), bmpH.toFloat()), 36f, 36f, bg)
-        canvas.drawText(p.title(), pad, pad + 52f, titlePaint)
+        val title = TextUtils.ellipsize(p.title(), titlePaint, bmpW - 2 * pad, TextUtils.TruncateAt.END).toString()
+        canvas.drawText(title, pad, pad + 52f, titlePaint)
 
         // Status (including error messages) goes before the description: when over 5 lines, the description is cut off, not the error message
         val hint = listOf(if (p.showStatus) status else "", p.hint())
