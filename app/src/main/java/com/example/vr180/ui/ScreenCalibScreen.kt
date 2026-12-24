@@ -53,6 +53,7 @@ fun ScreenCalibScreen(store: ProfileStore) {
     ).also { it.shouldAutoSnap = false }
     val scale = scaleState.value
     var saved by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val pxPerMm = systemPxPerMm * scale
 
@@ -78,8 +79,9 @@ fun ScreenCalibScreen(store: ProfileStore) {
             OutlinedButton(onClick = { scaleState.value += 0.001f; saved = false }) { Text(stringResource(R.string.ui_calib_larger)) }
         }
         Button(onClick = {
-            store.saveDevice(store.loadDevice().copy(pxPerMm = pxPerMm))
-            saved = true
+            saved = store.saveDevice(store.loadDevice().copy(pxPerMm = pxPerMm))
+            failed = !saved
         }) { Text(stringResource(if (saved) R.string.ui_saved else R.string.ui_save)) }
+        if (failed) Text(stringResource(R.string.ui_save_failed), color = MaterialTheme.colorScheme.error)
     }
 }

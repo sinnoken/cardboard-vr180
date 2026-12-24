@@ -56,9 +56,9 @@ fun GyroTestScreen(store: ProfileStore) {
             drift == null -> context.getString(R.string.ui_gyro_no_samples)
             else -> {
                 device = device.copy(yawDriftDegPerSec = drift.toFloat())
-                store.saveDevice(device)
                 val perMin = drift * 60
-                context.getString(R.string.ui_gyro_result, perMin) +
+                if (!store.saveDevice(device)) context.getString(R.string.ui_save_failed)
+                else context.getString(R.string.ui_gyro_result, perMin) +
                     if (abs(perMin) > 3) "\n" + context.getString(R.string.ui_gyro_drift_high) else ""
             }
         }

@@ -25,6 +25,7 @@ internal interface CalibrationHost {
     /** Show a message in the status line (the status line is redrawn on the main thread). */
     fun postMessage(text: String)
     fun saveScene(s: SceneCalib)
+    /** Saves in the background and shows the result. */
     fun saveLens(l: LensProfile)
     fun backToMain()
 }
@@ -251,7 +252,6 @@ internal class CalibrationPages(private val context: Context, private val host: 
                         ) else l
                         renderer.lens = toSave
                         host.saveLens(toSave)
-                        host.postMessage(context.getString(R.string.player_lens_saved, toSave.displayName(context)))
                         host.backToMain()
                     },
                 ),

@@ -88,8 +88,8 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
             conn = SmbConnection(host.trim(), share.trim(), user, pass.text.toString(), existing?.conn?.domain.orEmpty()),
             bookmarks = list.firstOrNull { it.id == profileId }?.bookmarks.orEmpty(),
         )
-        store.saveSmbProfiles(if (existing == null) list + p else list.map { if (it.id == p.id) p else it })
-        onDone()
+        if (store.saveSmbProfiles(if (existing == null) list + p else list.map { if (it.id == p.id) p else it })) onDone()
+        else error = context.getString(R.string.ui_save_failed)
     }
 
     Column(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -102,7 +103,9 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
         if (uri != null) {
             takeFolderPermission(context, uri)
             val f = ProfileStore.LocalFolder(uri.toString(), LocalFileSource.displayName(context, uri))
-            store.saveFolders(folders.filter { it.uri != f.uri } + f)
+            if (!store.saveFolders(folders.filter { it.uri != f.uri } + f)) {
+                Toast.makeText(context, context.getString(R.string.ui_save_failed), Toast.LENGTH_LONG).show()
+            }
             folders = store.loadFolders()
         }
     }

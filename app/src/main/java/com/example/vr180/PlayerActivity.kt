@@ -39,6 +39,7 @@ import com.example.vr180.input.VrAction
 import com.example.vr180.model.LensProfile
 import com.example.vr180.model.SceneCalib
 import com.example.vr180.model.VideoLayout
+import com.example.vr180.model.displayName
 import com.example.vr180.model.labelRes
 import com.example.vr180.player.HardwareOnly
 import com.example.vr180.player.Playlist
@@ -151,7 +152,14 @@ class PlayerActivity : ComponentActivity() {
         override fun editScene(edit: () -> Unit) = this@PlayerActivity.editScene(edit)
         override fun postMessage(text: String) = this@PlayerActivity.postMessage(text)
         override fun saveScene(s: SceneCalib) = this@PlayerActivity.saveScene(s)
-        override fun saveLens(l: LensProfile) { io.execute { store.upsertActive(l) } }
+        override fun saveLens(l: LensProfile) {
+            io.execute {
+                postMessage(
+                    if (store.upsertActive(l)) getString(R.string.player_lens_saved, l.displayName(this@PlayerActivity))
+                    else getString(R.string.player_save_failed)
+                )
+            }
+        }
         override fun backToMain() = this@PlayerActivity.backToMain()
     })
 
