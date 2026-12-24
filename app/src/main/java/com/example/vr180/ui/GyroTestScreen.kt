@@ -1,5 +1,6 @@
 package com.example.vr180.ui
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,13 +51,16 @@ fun GyroTestScreen(store: ProfileStore) {
         val steps = TEST_SECONDS * 10
         for (i in 1..steps) { delay(100); progress = i / steps.toFloat() }
         meter.stop()
-        val drift = meter.driftDegPerSec()
+        val fit = meter.fit()
+        // The limit in DriftFit is computed, not measured: keep the real number visible for tuning
+        fit?.let { Log.i("GyroTest", "drift %.3f°/min, max deviation %.3f°".format(it.degPerSec * 60, it.maxDeviationDeg)) }
         result = when {
             meter.moved -> context.getString(R.string.ui_gyro_moved)
-            drift == null -> context.getString(R.string.ui_gyro_no_samples)
+            fit == null -> context.getString(R.string.ui_gyro_no_samples)
+            !fit.steady -> context.getString(R.string.ui_gyro_moved)
             else -> {
-                device = device.copy(yawDriftDegPerSec = drift.toFloat())
-                val perMin = drift * 60
+                device = device.copy(yawDriftDegPerSec = fit.degPerSec.toFloat())
+                val perMin = fit.degPerSec * 60
                 if (!store.saveDevice(device)) context.getString(R.string.ui_save_failed)
                 else context.getString(R.string.ui_gyro_result, perMin) +
                     if (abs(perMin) > 3) "\n" + context.getString(R.string.ui_gyro_drift_high) else ""
