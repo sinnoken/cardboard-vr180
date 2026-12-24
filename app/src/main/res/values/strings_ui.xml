@@ -63,6 +63,9 @@
     <string name="ui_smb_search">Search local network</string>
     <string name="ui_smb_searching">Searching…</string>
     <string name="ui_smb_found_none">No NAS found. Windows shares and some NAS models don\'t announce themselves; enter the IP instead.</string>
+    <string name="ui_smb_delete_title">Delete “%1$s”?</string>
+    <string name="ui_smb_delete_text">The saved username, password and bookmarks will be removed from this phone. Files on the NAS stay as they are.</string>
+    <string name="ui_cancel">Cancel</string>
     <string name="ui_smb_name">Name (optional)</string>
     <string name="ui_local_folder_default">Local folder</string>
     <string name="ui_home_setup_title">All optional: you can start watching right away.</string>

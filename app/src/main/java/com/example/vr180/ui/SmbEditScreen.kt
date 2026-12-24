@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +59,7 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
     var searching by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val found = remember { mutableStateListOf<SmbDiscovery.Found>() }
 
     // Search runs only during this period: it stops when the time is up or the screen is left.
@@ -134,11 +136,27 @@ fun SmbEditScreen(store: ProfileStore, profileId: String?, onDone: () -> Unit) {
                 Text(stringResource(R.string.ui_save))
             }
             if (existing != null) {
-                TextButton(onClick = {
-                    store.saveSmbProfiles(store.loadSmbProfiles().filter { it.id != existing.id })
-                    onDone()
-                }) { Text(stringResource(R.string.ui_delete)) }
+                TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.ui_delete)) }
             }
         }
     }
+    if (confirmDelete && existing != null) {
+        DeleteNasDialog(existing, onDismiss = { confirmDelete = false }) {
+            confirmDelete = false
+            store.saveSmbProfiles(store.loadSmbProfiles().filter { it.id != existing.id })
+            onDone()
+        }
+    }
+}
+
+/** Asks before deleting a NAS connection: its password and bookmarks cannot be restored. */
+@Composable
+internal fun DeleteNasDialog(profile: SmbProfile, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ui_smb_delete_title, profile.label)) },
+        text = { Text(stringResource(R.string.ui_smb_delete_text)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.ui_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
+    )
 }

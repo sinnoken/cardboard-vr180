@@ -63,6 +63,9 @@
     <string name="ui_smb_search">搜尋區網</string>
     <string name="ui_smb_searching">搜尋中…</string>
     <string name="ui_smb_found_none">沒有找到 NAS。Windows 分享與部分 NAS 不會在區網廣播，請直接輸入 IP。</string>
+    <string name="ui_smb_delete_title">要刪除「%1$s」嗎？</string>
+    <string name="ui_smb_delete_text">存在手機上的帳號、密碼和書籤會一起移除；NAS 上的檔案不受影響。</string>
+    <string name="ui_cancel">取消</string>
     <string name="ui_smb_name">名稱（可不填）</string>
     <string name="ui_local_folder_default">本機資料夾</string>
     <string name="ui_home_setup_title">都可以跳過，直接看片。</string>

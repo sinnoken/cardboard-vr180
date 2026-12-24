@@ -63,6 +63,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
     var busyId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Pair<Pair<String, String>, String>?>(null) }
     var pending by remember { mutableStateOf<NasTarget?>(null) }
+    var deleting by remember { mutableStateOf<SmbProfile?>(null) }
 
     fun connect(target: NasTarget) {
         val p = target.profile
@@ -110,6 +111,14 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
         }
     }
 
+    deleting?.let { p ->
+        DeleteNasDialog(p, onDismiss = { deleting = null }) {
+            deleting = null
+            store.saveSmbProfiles(profiles.filter { it.id != p.id })
+            profiles = store.loadSmbProfiles()
+        }
+    }
+
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -127,10 +136,7 @@ fun HomeScreen(store: ProfileStore, editNas: (String?) -> Unit, openSource: (Fil
                 enabled = busyId == null && pending == null,
                 onClick = { openNas(target) },
                 onEdit = { editNas(p.id) },
-                onDelete = {
-                    store.saveSmbProfiles(profiles.filter { it.id != p.id })
-                    profiles = store.loadSmbProfiles()
-                },
+                onDelete = { deleting = p },
             )
         }
         folders.forEach { f ->

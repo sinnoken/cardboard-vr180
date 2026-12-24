@@ -155,6 +155,7 @@ Bluetooth gamepads, D-pad remotes, media remotes, and keyboards all work. Pair t
 ## Video sources
 
 The home screen lists your sources: saved NAS connections and local folders. Tap one to open its video list; long-press to edit, delete, or remove it.
+Deleting a NAS connection asks first, because its saved password and bookmarks are removed too.
 If a NAS connection fails, the reason appears under that row.
 
 ### NAS (SMB)
