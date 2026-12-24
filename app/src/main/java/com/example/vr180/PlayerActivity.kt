@@ -510,8 +510,9 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying; refreshStatus()
+            // Not isPlaying: while buffering the button must read Pause, so the user can stop before playback resumes
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                playing = playWhenReady; refreshStatus()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -685,7 +686,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun togglePlay() {
         val p = player ?: return
-        if (p.isPlaying) p.pause() else p.play()
+        if (p.playWhenReady) p.pause() else p.play()
     }
 
     /** Main thread: the target position of the last seek, used while holding to skip continuously. */
