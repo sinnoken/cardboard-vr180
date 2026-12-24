@@ -42,6 +42,7 @@ HeadTracker ──▶ VrRenderer shader: screen pixel → lens distortion correc
 | `tracking/DriftMeter.kt` | Stationary drift measurement for the gyro check page |
 | `render/VrRenderer.kt` | `GLSurfaceView.Renderer`: computes lens centers and matrices each frame, draws once per eye |
 | `render/Shaders.kt` | Vertex and fragment shaders for the single draw pass |
+| `render/LensArea.kt` | The part of each eye's half that the lens shows; the renderer limits drawing to it (scissor) |
 | `render/M3.kt` | 3×3 rotation matrix utilities (row-major) |
 | `vrui/VrMenu.kt` | World-fixed VR menu panel: layout, gaze hit testing, focus, drawing to a Bitmap |
 | `vrui/Icons.kt` | Control bar icons (`Icon`) and their Canvas drawing (`IconPainter`) |

@@ -178,6 +178,7 @@ class VrRenderer(
         val rs = M3.mul(M3.rotY(rad(s.yawDeg)), M3.rotX(rad(s.pitchDeg)), M3.rotZ(rad(s.rollDeg)))
         val contentFromWorld = M3.transpose(rs)
 
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)   // The clear honours it, and it is still on from the last frame
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -192,9 +193,11 @@ class VrRenderer(
 
         GLES30.glUniformMatrix4fv(loc["uTexMatrix"]!!, 1, false, texMatrix, 0)
         GLES30.glUniformMatrix3fv(loc["uWorldFromEye"]!!, 1, true, head, 0)
-        GLES30.glUniform1f(loc["uPxPerTan"]!!, l.screenToLensMm * pxmm)
+        val pxPerTan = l.screenToLensMm * pxmm
+        val maxTan = tan(rad(l.halfFovDeg))
+        GLES30.glUniform1f(loc["uPxPerTan"]!!, pxPerTan)
         GLES30.glUniform2f(loc["uK"]!!, l.k1, l.k2)
-        GLES30.glUniform1f(loc["uMaxTan"]!!, tan(rad(l.halfFovDeg)))
+        GLES30.glUniform1f(loc["uMaxTan"]!!, maxTan)
         GLES30.glUniform1i(loc["uMode"]!!, m.id)
         GLES30.glUniform1i(loc["uHasVideo"]!!, if (hasVideo) 1 else 0)
         GLES30.glUniform1f(loc["uVideoGain"]!!, videoGain)
@@ -217,6 +220,10 @@ class VrRenderer(
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
 
+        // Pixels outside the visible square are black anyway; skipping them saves the full shader and the 8K texture read
+        val visibleHalfPx = visibleHalfTan(l.k1, l.k2, maxTan)?.times(pxPerTan)
+        if (visibleHalfPx != null) GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+
         for (eye in 0..1) {
             val sign = if (eye == 0) 1f else -1f
             val adj = M3.mul(
@@ -229,7 +236,13 @@ class VrRenderer(
             val cyEye = cy + side * sepY
             val useRightHalf = (eye == 1) != s.swapEyes
 
-            GLES30.glViewport(eye * width / 2, 0, width / 2, height)
+            val left = eye * width / 2
+            GLES30.glViewport(left, 0, width / 2, height)
+            if (visibleHalfPx != null) {
+                val (x, w) = pixelSpan(cx, visibleHalfPx, left, left + width / 2)
+                val (y, h) = pixelSpan(cyEye, visibleHalfPx, 0, height)
+                GLES30.glScissor(x, y, w, h)
+            }
             GLES30.glUniform1i(loc["uEye"]!!, eye)
             GLES30.glUniform2f(loc["uLensCenter"]!!, cx, cyEye)
             GLES30.glUniform1f(loc["uVideoOffset"]!!, if (useRightHalf) 0.5f else 0f)
