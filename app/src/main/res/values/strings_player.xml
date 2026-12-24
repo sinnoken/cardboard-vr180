@@ -104,5 +104,6 @@
     <string name="player_scene_saved_phone_only">Couldn\'t save to the video folder; calibration saved on the phone only. A calibration file already in the folder is still used first.</string>
     <string name="player_save_failed">Couldn\'t save. The phone\'s storage may be full.</string>
     <string name="player_scene_loading">Video calibration is still loading; try again in a moment</string>
+    <string name="player_scene_rereading">Reading this video\'s calibration…</string>
     <string name="player_calib_discarded">Calibration not saved; changes reverted</string>
 </resources>

@@ -667,8 +667,8 @@ class PlayerActivity : ComponentActivity() {
             playerFailed -> {
                 val pos = p.currentPosition
                 playerFailed = false; failedVariant = -1; message = ""
-                // The NAS may be back: get this video's calibration too, unless it is being edited right now
-                if (sidecarUnread) glView.queueEvent { if (!calib.isCalibPage(menu.page)) reloadScene() }
+                // The NAS may be back: get this video's calibration too, unless it is being edited or read right now
+                if (sidecarUnread) glView.queueEvent { if (sceneLoaded && !calib.isCalibPage(menu.page)) reloadScene() }
                 playVariant(variantIndex)
                 if (pos > 0) seekTo(pos)
             }
@@ -834,7 +834,7 @@ class PlayerActivity : ComponentActivity() {
             sidecarUnread = loaded.sidecarUnread
             sceneLoaded = true
             videoType.rememberAutoTypeNow()
-            if (message == getString(R.string.player_scene_loading)) message = ""
+            if (message == getString(R.string.player_scene_loading) || message == getString(R.string.player_scene_rereading)) message = ""
             runOnUiThread { refreshStatus() }
             then()
         }
@@ -853,8 +853,8 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun editScene(edit: () -> Unit) {
         if (sceneLoaded && !sidecarUnread) { edit(); return }
-        postMessage(getString(R.string.player_scene_loading))
-        if (!sceneLoaded) return
+        if (!sceneLoaded) { postMessage(getString(R.string.player_scene_loading)); return }
+        postMessage(getString(R.string.player_scene_rereading))   // Does not ask to press again: the edit follows by itself
         val key = sceneKey
         reloadScene {
             glView.queueEvent { if (key == sceneKey && menu.visible && menu.page === settingsPage) edit() }

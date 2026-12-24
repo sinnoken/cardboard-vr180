@@ -104,5 +104,6 @@
     <string name="player_scene_saved_phone_only">無法存到影片資料夾，校正只存在手機；資料夾裡若已有校正檔，仍會優先使用</string>
     <string name="player_save_failed">儲存失敗，手機儲存空間可能已滿。</string>
     <string name="player_scene_loading">這支影片的校正還在讀取，請稍候再試</string>
+    <string name="player_scene_rereading">正在讀取這支影片的校正…</string>
     <string name="player_calib_discarded">校正沒有儲存，已還原</string>
 </resources>
