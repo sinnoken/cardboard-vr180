@@ -483,7 +483,9 @@ class PlayerActivity : ComponentActivity() {
                 if (!tracks.containsType(C.TRACK_TYPE_VIDEO) ||
                     tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, /* allowExceedsCapabilities = */ false)
                 ) return
-                if (isLastVariant()) {
+                // Trying anyway only makes sense when some decoder handles the codec; without one, only the sound would play
+                val hasDecoder = tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, /* allowExceedsCapabilities = */ true)
+                if (isLastVariant() && hasDecoder) {
                     message = getString(R.string.player_exceeds_decoder)
                     refreshStatus()
                 } else {
