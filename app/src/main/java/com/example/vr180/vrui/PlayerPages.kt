@@ -16,6 +16,8 @@ internal interface PlayerPagesHost {
     val videoTitle: String
     /** Last message (errors, save results); empty when there is none. */
     val message: String
+    /** Decoder and controller, for troubleshooting. */
+    val deviceInfo: String
     val posMs: Long
     /** 0 when not known yet. */
     val durMs: Long
@@ -133,7 +135,7 @@ internal class PlayerPages(private val context: Context, private val host: Playe
     val settingsPage: MenuPage by lazy {
         MenuPage(
             title = { context.getString(R.string.player_settings_title) },
-            // Only the message, not the whole status line: the text area has five lines and the hint needs four
+            // Only the message, not the whole status line: the text area has five lines, the longest message takes two and the hint three
             hint = { listOf(host.message, context.getString(R.string.player_settings_hint)).filter { it.isNotBlank() }.joinToString("\n") },
             rows = listOf(
                 listOf(MenuItem.Button({ context.getString(R.string.player_lens_calibration) }) { host.calib.openLens() }),
@@ -149,6 +151,7 @@ internal class PlayerPages(private val context: Context, private val host: Playe
                 listOf(MenuItem.Button({ context.getString(R.string.player_back) }) { menu.open(mainPage) }),
             ),
             onBack = { menu.open(mainPage) },
+            footer = { host.deviceInfo },
         )
     }
 }

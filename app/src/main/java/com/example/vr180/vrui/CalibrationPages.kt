@@ -197,15 +197,9 @@ internal class CalibrationPages(private val context: Context, private val host: 
             },
             rows = listOf(
                 listOf(
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.CENTER) + context.getString(R.string.player_pattern_center) }) {
-                        renderer.mode = VrRenderer.Mode.CENTER
-                    },
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.NONIUS) + context.getString(R.string.player_pattern_nonius) }) {
-                        renderer.mode = VrRenderer.Mode.NONIUS
-                    },
-                    MenuItem.Button({ mark(renderer.mode == VrRenderer.Mode.GRID) + context.getString(R.string.player_pattern_grid) }) {
-                        renderer.mode = VrRenderer.Mode.GRID
-                    },
+                    patternButton(R.string.player_pattern_center, VrRenderer.Mode.CENTER),
+                    patternButton(R.string.player_pattern_nonius, VrRenderer.Mode.NONIUS),
+                    patternButton(R.string.player_pattern_grid, VrRenderer.Mode.GRID),
                 ),
                 listOf(
                     lensStep(context.getString(R.string.player_offset_x), 0.5f, "%+.1f mm", -30f, 30f, { it.offsetXMm }) { l, v -> l.copy(offsetXMm = v) },
@@ -268,7 +262,11 @@ internal class CalibrationPages(private val context: Context, private val host: 
         )
     }
 
-    private fun mark(on: Boolean) = if (on) "● " else "○ "
+    private fun patternButton(labelRes: Int, mode: VrRenderer.Mode) = MenuItem.Button(
+        label = { (if (renderer.mode == mode) "✓ " else "") + context.getString(labelRes) },
+        selected = { renderer.mode == mode },
+    ) { renderer.mode = mode }
+
     private fun rad(deg: Float) = Math.toRadians(deg.toDouble()).toFloat()
     private fun deg(rad: Float) = Math.toDegrees(rad.toDouble()).toFloat()
 }

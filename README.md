@@ -103,6 +103,7 @@ The volume keys are passed to the system. When you change the volume with contro
 - Opens as a bar just below where you are looking, like the controls of a regular media player; the center of the video stays clear. It stays until you close it.
 - Top: video title and status (errors first). Middle: seek bar. Bottom: icons for previous video, back 10 s, play/pause, forward 10 s, next video, zoom out, zoom in, recenter, settings, exit.
   The name of the focused icon is shown below it. Previous/next are grayed out when there is no video in that direction.
+- The bottom line of the Settings page shows the decoder in use and the connected controller.
 - Zoom (50%–150% in 10% steps, not remembered): enlarges or shrinks the VR180 image; in theater mode it sets the screen size.
 - Focus starts on play/pause. Left/right moves between icons; up goes to the seek bar, down returns to the icon you came from.
 

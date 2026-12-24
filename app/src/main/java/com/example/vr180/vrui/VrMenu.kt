@@ -20,7 +20,13 @@ import kotlin.math.tan
 
 /** Menu item. Numeric values use a Stepper: the controller's left/right keys adjust, and gazing at − / + then pressing adjusts. */
 sealed class MenuItem {
-    data class Button(val label: () -> String, val action: () -> Unit) : MenuItem()
+    /** selected marks the current choice in a row of options; it is separate from focus. */
+    data class Button(
+        val label: () -> String,
+        val selected: () -> Boolean = { false },
+        val action: () -> Unit,
+    ) : MenuItem()
+
     data class Stepper(
         val label: String,
         val value: () -> String,
@@ -64,6 +70,8 @@ class MenuPage(
     val style: PageStyle = PageStyle.PANEL,
     /** Focus when opening this page (cell index in reading order). */
     val initialFocus: Int = 0,
+    /** Small text below the last row of a PANEL page (at most two lines). */
+    val footer: () -> String = { "" },
 )
 
 enum class NavAction { UP, DOWN, LEFT, RIGHT, SELECT, BACK }
@@ -322,14 +330,15 @@ class VrMenu {
     private val hintH = 190f
     private val rowH = 82f
     private val gap = 10f
+    private val footerGap = 20f
     private val seekInset = 24f   // progress bar inset on left and right; shared by gaze mapping and drawing
 
     // Control bar: a strip along the panel's lower edge. The panel center is the gaze direction at open; the control bar sits below it so the center of the video is not blocked
-    private val barRect = RectF(40f, 585f, 1160f, 990f)
+    private val barRect = RectF(40f, 573f, 1160f, 990f)
     private val barPad = 28f
-    private val barSeekTop = barRect.top + 160f
+    private val barSeekTop = barRect.top + 172f
     private val barSeekH = 70f
-    private val barIconTop = barRect.top + 245f
+    private val barIconTop = barRect.top + 257f
     private val barIconH = 100f
 
     private fun layout() {
@@ -368,6 +377,11 @@ class VrMenu {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 22, 24, 30) }
     private val cellBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 48, 52, 62) }
     private val focusBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 40, 98, 180) }
+    private val selectedBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 32, 104, 84) }
+    // The focus fill alone is only about 2:1 against the other cells; the outline makes it clear through the lens
+    private val focusLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 5f
+    }
     private val zoneBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 230, 160, 40) }
     private val trackBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(255, 90, 95, 108) }
     private val trackFg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -388,7 +402,7 @@ class VrMenu {
         color = Color.WHITE; textSize = 34f; typeface = Typeface.DEFAULT_BOLD
     }
     private val barStatusPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(200, 205, 215); textSize = 26f
+        color = Color.rgb(200, 205, 215); textSize = 32f
     }
     private val barLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 32f; textAlign = Paint.Align.CENTER
@@ -401,24 +415,24 @@ class VrMenu {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val p = page ?: return
         if (p.style == PageStyle.BAR) { drawBar(p); return }
-        canvas.drawRoundRect(RectF(0f, 0f, bmpW.toFloat(), bmpH.toFloat()), 36f, 36f, bg)
+        // The background ends below the last row, so short pages cover less of the video
+        val footer = p.footer().takeIf { it.isNotBlank() }?.let { textBlock(it, hintPaint, bmpW - 2 * pad, 2) }
+        val rowsBottom = cells.lastOrNull()?.rect?.bottom ?: (pad + titleH + hintH)
+        val bottom = rowsBottom + pad + (footer?.let { it.height + footerGap } ?: 0f)
+        canvas.drawRoundRect(RectF(0f, 0f, bmpW.toFloat(), bottom.coerceAtMost(bmpH.toFloat())), 36f, 36f, bg)
         val title = TextUtils.ellipsize(p.title(), titlePaint, bmpW - 2 * pad, TextUtils.TruncateAt.END).toString()
         canvas.drawText(title, pad, pad + 52f, titlePaint)
 
         // Status (including error messages) goes before the description: when over 5 lines, the description is cut off, not the error message
         val hint = listOf(if (p.showStatus) status else "", p.hint())
             .filter { it.isNotBlank() }.joinToString("\n")
-        val sl = StaticLayout.Builder.obtain(hint, 0, hint.length, hintPaint, (bmpW - 2 * pad).toInt())
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(5)
-            .setEllipsize(android.text.TextUtils.TruncateAt.END).build()
-        canvas.save()
-        canvas.translate(pad, pad + titleH)
-        sl.draw(canvas)
-        canvas.restore()
+        drawBlock(textBlock(hint, hintPaint, bmpW - 2 * pad, 5), pad, pad + titleH)
+        footer?.let { drawBlock(it, pad, rowsBottom + footerGap) }
 
         cells.forEachIndexed { i, c ->
             val focused = i == focus
-            canvas.drawRoundRect(c.rect, 18f, 18f, if (focused) focusBg else cellBg)
+            val selected = (c.item as? MenuItem.Button)?.selected?.invoke() == true
+            canvas.drawRoundRect(c.rect, 18f, 18f, if (selected) selectedBg else if (focused) focusBg else cellBg)
             val baseline = c.rect.centerY() + 13f
             when (val item = c.item) {
                 is MenuItem.Button ->
@@ -439,7 +453,26 @@ class VrMenu {
                 is MenuItem.Seek -> drawSeek(item, c.rect, i)
                 is MenuItem.IconButton -> drawIconCell(item, c.rect)
             }
+            if (focused) drawFocusLine(c.rect)
         }
+    }
+
+    private fun textBlock(text: String, paint: TextPaint, width: Float, maxLines: Int): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(maxLines)
+            .setEllipsize(TextUtils.TruncateAt.END).build()
+
+    private fun drawBlock(block: StaticLayout, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        block.draw(canvas)
+        canvas.restore()
+    }
+
+    /** Drawn inside the cell, so it does not touch the neighbors. */
+    private fun drawFocusLine(rect: RectF) {
+        val inset = focusLine.strokeWidth / 2f
+        canvas.drawRoundRect(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset, 16f, 16f, focusLine)
     }
 
     private fun drawSeek(item: MenuItem.Seek, rect: RectF, i: Int) {
@@ -466,12 +499,7 @@ class VrMenu {
         // Status (error message first): at most two lines, the rest is cut off
         val st = if (p.showStatus) status else ""
         if (st.isNotBlank()) {
-            val sl = StaticLayout.Builder.obtain(st, 0, st.length, barStatusPaint, textW.toInt())
-                .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build()
-            canvas.save()
-            canvas.translate(barRect.left + barPad, barRect.top + barPad + 52f)
-            sl.draw(canvas)
-            canvas.restore()
+            drawBlock(textBlock(st, barStatusPaint, textW, 2), barRect.left + barPad, barRect.top + barPad + 52f)
         }
 
         cells.forEachIndexed { i, c ->
@@ -491,6 +519,7 @@ class VrMenu {
                 }
                 is MenuItem.Stepper -> {}
             }
+            if (focused) drawFocusLine(c.rect)
         }
 
         // Name of the focused icon: icons under the lens are blurry, so text avoids mis-presses

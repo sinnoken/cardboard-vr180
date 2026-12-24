@@ -57,6 +57,8 @@ abstract class VrMenuScreenshotTest(private val lang: String) {
         override val calib get() = this@VrMenuScreenshotTest.calib
         override val videoTitle get() = title
         override val message get() = this@VrMenuScreenshotTest.message
+        override val deviceInfo get() = context.getString(R.string.player_status_decoder, "c2.qti.hevc.decoder") + " · " +
+            context.getString(R.string.player_status_controller, context.getString(R.string.player_not_connected))
         override val posMs = 754_000L
         override val durMs = 2_535_000L
         override val playing = true
@@ -76,14 +78,10 @@ abstract class VrMenuScreenshotTest(private val lang: String) {
         override fun finish() {}
     })
 
-    /** Same order as the player's status line: the message, then technical details. */
+    /** Same order as the player's status line: the message, then what is playing. */
     private fun status() = listOf(
         message,
-        listOf(
-            context.getString(R.string.player_status_variant, "8K", 1, 2), "7680×3840",
-            context.getString(R.string.player_status_decoder, "c2.qti.hevc.decoder"),
-            context.getString(R.string.player_status_controller, context.getString(R.string.player_not_connected)),
-        ).joinToString(" · "),
+        listOf(context.getString(R.string.player_status_variant, "8K", 1, 2), "7680×3840").joinToString(" · "),
     ).filter { it.isNotBlank() }.joinToString("\n")
 
     private fun capture(name: String) {

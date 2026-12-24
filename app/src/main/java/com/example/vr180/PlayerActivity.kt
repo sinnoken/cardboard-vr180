@@ -170,6 +170,8 @@ class PlayerActivity : ComponentActivity() {
         override val calib: CalibrationPages get() = this@PlayerActivity.calib
         override val videoTitle: String get() = this@PlayerActivity.videoTitle
         override val message: String get() = this@PlayerActivity.message
+        override val deviceInfo: String get() = getString(R.string.player_status_decoder, decoderName) + " · " +
+            getString(R.string.player_status_controller, controllerName)
         override val posMs: Long get() = this@PlayerActivity.posMs
         override val durMs: Long get() = this@PlayerActivity.durMs
         override val playing: Boolean get() = this@PlayerActivity.playing
@@ -808,8 +810,6 @@ class PlayerActivity : ComponentActivity() {
             if (sidecarUnread) parts += getString(R.string.player_status_scene_unread)
             if (label.isNotBlank()) parts += getString(R.string.player_status_variant, label, variantIndex + 1, uris.size)
             parts += videoSize
-            parts += getString(R.string.player_status_decoder, decoderName)
-            parts += getString(R.string.player_status_controller, controllerName)
             if (::renderer.isInitialized && renderer.scene.isCalibrated) parts += getString(R.string.player_status_scene_applied)
             if (::renderer.isInitialized) {
                 val eff = renderer.scene.layout.effective(renderer.autoLayout)

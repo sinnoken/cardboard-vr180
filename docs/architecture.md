@@ -237,9 +237,11 @@ and one full-screen quad. Each frame draws once per eye with no intermediate fra
   The main menu is placed in the gaze direction when opened; calibration pages are placed 36° below horizontal straight ahead, so the test pattern in the center is not covered.
 - Each frame intersects the gaze with the panel to find the item under the gaze, the − / + zones of value items (22% of the width on each side), and the position on the seek bar (quantized to 1/200).
 - Layout depends on the page style (`PageStyle`):
-  - `PANEL` (settings, calibration, start): title, up to 5 lines of status and help (status first; help is truncated when it overflows), then rows that split their width evenly.
-  - `BAR` (main menu): only a 960×405 strip at the bottom of the bitmap is drawn; the rest is transparent, so the bar sits below the gaze and the video center stays clear.
+  - `PANEL` (settings, calibration, start): title, up to 5 lines of status and help (status first; help is truncated when it overflows), then rows that split their width evenly, then an optional footer (decoder and controller on the settings page).
+    The background ends below the last row or footer; the rest of the bitmap is transparent.
+  - `BAR` (main menu): only a 1120×417 strip at the bottom of the bitmap is drawn; the rest is transparent, so the bar sits below the gaze and the video center stays clear.
     The strip holds the title (one line, ellipsized), up to 2 lines of status, the seek bar row, the icon row (icons drawn with Canvas shapes), and the focused icon's name.
+- The focused item has a blue fill and a white outline. The current choice in a row of options (test patterns) has a green fill and a ✓, with the outline added when it is also focused.
 
 ## Input
 
