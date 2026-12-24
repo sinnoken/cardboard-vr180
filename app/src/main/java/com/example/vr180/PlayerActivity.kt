@@ -944,7 +944,8 @@ class PlayerActivity : ComponentActivity() {
     private val settingsPage: MenuPage by lazy {
         MenuPage(
             title = { getString(R.string.player_settings_title) },
-            hint = { getString(R.string.player_settings_hint) },
+            // Only the message, not the whole status line: the text area has five lines and the hint needs four
+            hint = { listOf(message, getString(R.string.player_settings_hint)).filter { it.isNotBlank() }.joinToString("\n") },
             rows = listOf(
                 listOf(MenuItem.Button({ getString(R.string.player_lens_calibration) }) { calib.openLens() }),
                 listOf(MenuItem.Button({ getString(R.string.player_video_calibration) }) { calib.openScene() }),
