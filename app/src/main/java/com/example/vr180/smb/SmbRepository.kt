@@ -38,6 +38,8 @@ object SmbRepository {
             // Per-request timeout. No socket read timeout (withSoTimeout): smbj's reader thread waits on the socket while idle,
             // so one would tear down a healthy connection after that long without traffic.
             .withTimeout(30, TimeUnit.SECONDS)
+            // Leasing keeps a handle open per listed folder; closing a dead connection would wait for a reply to each of them
+            .withDirectoryLeasingEnabled(false)
             .build()
     )
 
