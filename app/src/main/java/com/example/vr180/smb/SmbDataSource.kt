@@ -91,11 +91,15 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
     override fun getUri(): Uri? = uri
 
     override fun close() {
-        uri = null
+        // A seek interrupts this thread. With the flag set, smbj fails before it sends CLOSE and the NAS keeps the file open
+        val interrupted = Thread.interrupted()
         try {
             file?.close()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "close failed: $uri", e)
         } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+            uri = null
             file = null
             if (opened) {
                 opened = false
