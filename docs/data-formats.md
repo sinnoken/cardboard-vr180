@@ -18,9 +18,9 @@ Code sources: `model/Profiles.kt` (fields and defaults), `data/ProfileStore.kt` 
 ### Writing
 
 - Content is `JSONObject.toString(2)`: UTF-8, 2-space indent.
-- Every file (top-level settings files and files under `scenes/`) is first written to `<file name>.tmp` in the same directory and then `renameTo` the final name,
-  so a power loss mid-write does not corrupt the file. The result of `renameTo` is not checked: if the rename fails, the final file keeps its old content and the `.tmp` stays in place.
-  Exception: bookmark changes in `connections.json` check the result and report a failure on screen.
+- Every file (top-level settings files and files under `scenes/`) is first written to `<file name>.tmp` in the same directory, flushed to storage (`fsync`) and then renamed to the final name,
+  so a power loss mid-write does not corrupt the file. If writing or renaming fails (for example, the storage is full), the final file keeps its old content,
+  the failure is logged and the save method returns `false`.
 - Each write rewrites the whole file with only the fields listed in the tables below. Any other fields in the file disappear on the next write.
 - `Float` fields are written with `toDouble()`, so values may carry floating-point tails (for example, `0.30000001192092896`).
 

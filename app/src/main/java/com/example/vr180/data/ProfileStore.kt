@@ -1,6 +1,7 @@
 package com.example.vr180.data
 
 import android.content.Context
+import android.util.Log
 import com.example.vr180.input.ControllerChoice
 import com.example.vr180.player.worthResuming
 import com.example.vr180.model.DeviceCalib
@@ -11,11 +12,16 @@ import com.example.vr180.model.VideoLayout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 
+private const val TAG = "ProfileStore"
+
 /**
  * All settings are stored as JSON in the app's private directory (filesDir/vr180).
+ * Use the shared instance from [get]: its lock is what keeps two screens from overwriting each other's changes.
+ * Save methods return false (and log) when the file could not be written, e.g. the storage is full.
  * Note: SMB passwords are stored in plain text in the app's private directory (other apps cannot read them, but a rooted phone can).
  */
 class ProfileStore(context: Context) {
@@ -99,18 +105,14 @@ class ProfileStore(context: Context) {
     @Synchronized fun loadSmbProfiles(): List<SmbProfile> =
         read("connections.json")?.let(SmbProfile::listFromJson).orEmpty()
 
-    @Synchronized fun saveSmbProfiles(list: List<SmbProfile>) {
-        writeSmbProfiles(list)
-    }
-
-    private fun writeSmbProfiles(list: List<SmbProfile>): Boolean =
+    @Synchronized fun saveSmbProfiles(list: List<SmbProfile>): Boolean =
         writeFile(File(dir, "connections.json"), SmbProfile.listToJson(list))
 
     @Synchronized fun setSmbBookmark(profileId: String, path: String, saved: Boolean): SmbProfile {
         val profiles = loadSmbProfiles()
         val profile = profiles.firstOrNull { it.id == profileId } ?: throw IOException("NAS connection not found")
         val updated = profile.withBookmark(path, saved)
-        if (updated != profile && !writeSmbProfiles(profiles.map { if (it.id == profileId) updated else it })) {
+        if (updated != profile && !saveSmbProfiles(profiles.map { if (it.id == profileId) updated else it })) {
             throw IOException("Could not save connections.json")
         }
         return updated
@@ -127,9 +129,9 @@ class ProfileStore(context: Context) {
             }
         }.orEmpty()
 
-    @Synchronized fun saveFolders(list: List<LocalFolder>) {
+    @Synchronized fun saveFolders(list: List<LocalFolder>): Boolean {
         val arr = JSONArray().apply { list.forEach { put(JSONObject().put("uri", it.uri).put("name", it.name)) } }
-        write("folders.json", JSONObject().put("folders", arr))
+        return write("folders.json", JSONObject().put("folders", arr))
     }
 
     data class Lenses(val profiles: List<LensProfile>, val activeId: String) {
@@ -150,18 +152,18 @@ class ProfileStore(context: Context) {
 
     @Synchronized fun activate(id: String) = saveLenses(loadLenses().copy(activeId = id))
 
-    @Synchronized fun saveLenses(l: Lenses) {
+    @Synchronized fun saveLenses(l: Lenses): Boolean {
         val arr = JSONArray().apply { l.profiles.filter { !it.isPreset }.forEach { put(it.toJson()) } }
-        write("lenses.json", JSONObject().put("activeId", l.activeId).put("profiles", arr))
+        return write("lenses.json", JSONObject().put("activeId", l.activeId).put("profiles", arr))
     }
 
     /** Updates (or adds) a profile and makes it active. Built-in profiles cannot be modified; callers must first save a copy under a new id. */
-    @Synchronized fun upsertActive(p: LensProfile) {
+    @Synchronized fun upsertActive(p: LensProfile): Boolean {
         require(!p.isPreset) { "Preset profiles are read-only" }
         val cur = loadLenses()
         val list = if (cur.profiles.any { it.id == p.id })
             cur.profiles.map { if (it.id == p.id) p else it } else cur.profiles + p
-        saveLenses(Lenses(list, p.id))
+        return saveLenses(Lenses(list, p.id))
     }
 
     /** Last playback position of a video. The key is the same as for scene calibration (all versions of one video share it); stored as SHA-1. */
@@ -252,31 +254,44 @@ class ProfileStore(context: Context) {
     @Synchronized fun loadScene(key: String): SceneCalib? =
         readFile(File(sceneDir, hash(key) + ".json"))?.let(SceneCalib::fromJson)
 
-    @Synchronized fun saveScene(key: String, s: SceneCalib) {
+    @Synchronized fun saveScene(key: String, s: SceneCalib): Boolean =
         writeFile(File(sceneDir, hash(key) + ".json"), s.toJson())
-    }
 
     private fun read(name: String) = readFile(File(dir, name))
     private fun readFile(f: File): JSONObject? =
         if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
 
-    private fun write(name: String, o: JSONObject) {
-        writeFile(File(dir, name), o)
-    }
+    private fun write(name: String, o: JSONObject): Boolean = writeFile(File(dir, name), o)
 
     private fun writeFile(f: File, o: JSONObject): Boolean {
-        // Write a temp file and then rename it, so a power loss mid-write cannot corrupt the settings
+        // Write a temp file, flush it to storage and then rename it, so a power loss mid-write cannot corrupt the settings
         val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(o.toString(2))
-        return tmp.renameTo(f)
+        try {
+            FileOutputStream(tmp).use {
+                it.write(o.toString(2).toByteArray())
+                it.fd.sync()
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "saving ${f.name} failed", e)
+            tmp.delete()
+            return false
+        }
+        val renamed = tmp.renameTo(f)
+        if (!renamed) Log.w(TAG, "could not replace ${f.name}")
+        return renamed
     }
 
     private fun hash(s: String): String =
         MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    internal companion object {
-        const val MAX_POSITIONS = 200
-        const val MAX_VIDEO_TYPES = 200
+    companion object {
+        internal const val MAX_POSITIONS = 200
+        internal const val MAX_VIDEO_TYPES = 200
+
+        private var shared: ProfileStore? = null
+
+        @Synchronized fun get(context: Context): ProfileStore =
+            shared ?: ProfileStore(context).also { shared = it }
     }
 }

@@ -74,6 +74,14 @@ class ProfileStoreTest {
         assertTrue(store.loadSmbProfiles().single().bookmarks.isEmpty())
     }
 
+    @Test fun failedWriteReturnsFalseAndKeepsTheOldFile() {
+        val dir = File(RuntimeEnvironment.getApplication().filesDir, "vr180")
+        assertTrue(store.saveSmbProfiles(listOf(SmbProfile("p"))))
+        File(dir, "connections.json.tmp").mkdir()   // The temp file cannot be opened, like on a full disk
+        assertFalse(store.saveSmbProfiles(emptyList()))
+        assertEquals("p", store.loadSmbProfiles().single().id)
+    }
+
     @Test fun bookmarkOnMissingProfileFails() {
         val failed = runCatching { store.setSmbBookmark("gone", "Videos", saved = true) }.exceptionOrNull()
         assertTrue(failed is IOException)

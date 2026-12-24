@@ -75,7 +75,7 @@ Cross-thread rules:
 
 - Compose runs on the main thread. Directory listing and SMB connection tests run as coroutines on `Dispatchers.IO`.
 - All `ProfileStore` methods are `@Synchronized`; both the main-thread screens and the player's `io` thread call them.
-  The lock is per instance (`MainActivity` and `PlayerActivity` each create one); across instances, files are safe to read because every write goes to a temp file that is then renamed.
+  They share one instance (`ProfileStore.get`), so the lock covers both activities.
 - `SmbRepository` is an app-wide singleton that keeps only one NAS connection. `share()` and `closeAll()` are `@Synchronized`;
   `configure()` first compares with the `@Volatile` current connection without locking (the player calls it on the main thread) and locks only to switch.
   Listing and read/write run on the caller's background thread.

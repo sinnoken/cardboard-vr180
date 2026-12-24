@@ -161,7 +161,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = ProfileStore(this)
+        store = ProfileStore.get(this)
         uris = intent.getStringArrayListExtra(EXTRA_URIS).orEmpty()
         labels = intent.getStringArrayListExtra(EXTRA_LABELS).orEmpty()
         sidecar = SidecarRef.decode(intent.getStringExtra(EXTRA_SIDECAR))
