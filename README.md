@@ -33,10 +33,10 @@ Local folders give access only to the folders you pick. No storage permission is
 All setup steps are optional and live under **⚙ Settings** at the top right of the home screen. You can pick a video and play it right away. On playback, put on the viewer, look straight ahead, and press any button or tap the screen to start
 (pressing Back at this point exits playback).
 
-1. **Screen size calibration (optional)**: Hold a credit card upright against the screen and adjust until all four edges line up. Without calibration, the screen density reported by the phone is used.
-2. **Gyro check (optional)**: Lay the phone flat and leave it untouched for 15 seconds. This measures the yaw drift rate, which is cancelled out during playback.
+1. **Screen size calibration**: Hold a credit card upright against the screen and adjust until all four edges line up. Without calibration, the screen density reported by the phone is used.
+2. **Gyro check**: Lay the phone flat and leave it untouched for 15 seconds. This measures the yaw drift rate, which is cancelled out during playback.
    The same page has "Motion prediction": raise it if the image lags behind when you turn your head; lower it if the image overshoots when you stop.
-3. **Viewer profiles (can be skipped)**: By default, Cardboard defaults are used (the same as Cardboard SDK without a scanned viewer).
+3. **Viewer profiles**: By default, Cardboard defaults are used (the same as Cardboard SDK without a scanned viewer).
    Presets are never modified: if you start from a preset, calibrate in VR, and save, the result is saved as a new "My viewer (based on …)" profile and activated.
    Later calibrations update this profile directly. If you mess it up, switch back to the defaults in Settings at any time.
 4. Play any video, open the menu › **Settings** › **Lens calibration** (do this wearing the viewer):
