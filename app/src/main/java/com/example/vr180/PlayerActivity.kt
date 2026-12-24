@@ -19,6 +19,7 @@ import androidx.annotation.StringRes
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -490,6 +491,12 @@ class PlayerActivity : ComponentActivity() {
         val p = ExoPlayer.Builder(this, renderers)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            // Pause for calls and other players, and when headphones disconnect
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
             .setMediaSourceFactory(ProgressiveMediaSource.Factory(RoutingDataSource.Factory(this)))
             .build()
         // The keyframe interval of 8K HEVC is often several seconds: an exact seek must decode from the previous keyframe to the target, so while holding a continuous skip almost no picture is shown.
