@@ -260,6 +260,9 @@ class PlayerActivity : ComponentActivity() {
         glView.onPause()
         saveCurrentPosition()
         player?.pause()
+        // onDestroy can come seconds later, after the next player has asked for the hardware decoder.
+        // Last here: the GL thread is stopped and the position has been read
+        if (isFinishing) { player?.release(); player = null }
     }
 
     override fun onDestroy() {
