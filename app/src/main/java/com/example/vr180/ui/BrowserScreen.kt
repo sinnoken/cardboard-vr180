@@ -39,7 +39,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -74,7 +73,7 @@ import java.io.IOException
 
 /** Video type badge: auto-detected is a muted outline; manually set is solid with ✎. */
 @Composable
-private fun TypeBadge(t: VideoTypeEntry) {
+private fun TypeBadge(t: VideoTypeEntry, modifier: Modifier = Modifier) {
     val label = stringResource(
         when (t.layout) {
             VideoLayout.FLAT -> R.string.ui_badge_flat
@@ -84,6 +83,7 @@ private fun TypeBadge(t: VideoTypeEntry) {
     )
     val c = MaterialTheme.colorScheme
     Surface(
+        modifier = modifier,
         shape = MaterialTheme.shapes.small,
         color = if (t.manual) c.primary else Color.Transparent,
         contentColor = if (t.manual) c.onPrimary else c.onSurfaceVariant,
@@ -380,9 +380,10 @@ private fun VideoRow(
                 formatSize(row.size),
             ).joinToString("　")
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    type?.let { TypeBadge(it) }
-                    Text(info)
+                // One shared baseline: with two, ListItem takes this for two lines of text and makes the row taller
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    type?.let { TypeBadge(it, Modifier.alignByBaseline()) }
+                    Text(info, Modifier.alignByBaseline())
                 }
                 if (row.dirPath.isNotEmpty()) Text("📁 ${row.dirPath}")
             }
