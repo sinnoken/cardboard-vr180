@@ -744,6 +744,7 @@ class PlayerActivity : ComponentActivity() {
         val key = sceneKey
         val sc = sidecar
         io.execute {
+            if (key != sceneKey) return@execute   // Already skipped past: do not make the current video wait for this read
             val s = scenes.load(key, sc) ?: SceneCalib()
             if (key != sceneKey) return@execute
             renderer.scene = s
