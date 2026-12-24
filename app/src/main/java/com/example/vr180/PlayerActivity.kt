@@ -750,7 +750,15 @@ class PlayerActivity : ComponentActivity() {
         runOnUiThread { refreshStatus() }
     }
 
+    /** Main thread. The screen stays on while watching (also paused), but not after the end or an error, when nobody may be looking. */
+    private fun updateKeepScreenOn() {
+        if (playerEnded || playerFailed) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Main thread. */
     private fun refreshStatus() {
+        updateKeepScreenOn()
         val label = variantLabel(labels.getOrElse(variantIndex) { "" })
         // Most important first: the control bar status shows at most 2 lines, and the rest is cut off
         menu.status = buildString {
@@ -1010,7 +1018,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun goImmersive() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        updateKeepScreenOn()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Extend the picture into the notch/cutout area so the screen center equals the physical screen center
         window.attributes = window.attributes.apply {

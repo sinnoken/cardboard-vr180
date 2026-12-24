@@ -132,7 +132,8 @@ The volume keys are passed to the system. When you change the volume with contro
 
 - The play button changes with the state: Play, Pause, or a circular arrow for Replay (at the end) and Retry (on error).
 - At the end or on error, the menu opens automatically and shows the cause of the error in the control bar.
-- Playback pauses when headphones disconnect or a call comes in; after a call it resumes by itself.
+- At the end or after an error, the screen turns off after the phone's usual timeout. While playing or paused it stays on.
+- Playback pauses when headphones disconnect or a call comes in. After a call it resumes by itself, unless the call screen covered the player.
 - Resume: each video remembers where you left off (shared by all resolution variants of the same video). Opening it or switching to it resumes from there,
   and the status line shows "Resuming at 12:34". Positions under 5 seconds are not saved. Reaching the last 30 seconds counts as finished, and the next play starts from the beginning. To start over, jump to the far left of the seek bar.
 
