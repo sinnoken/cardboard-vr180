@@ -15,6 +15,7 @@ import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.annotation.StringRes
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -505,10 +506,11 @@ class PlayerActivity : ComponentActivity() {
                 when (error.errorCode) {
                     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                     PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
-                    PlaybackException.ERROR_CODE_DECODING_FAILED,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
                         fallback(error.errorCodeName)
+                    // It was decoding until now (heat, codec reset): the last version can be played again, so do not ask to convert it
+                    PlaybackException.ERROR_CODE_DECODING_FAILED -> fallback(error.errorCodeName, R.string.player_decoder_stopped)
                     else -> {
                         playerFailed = true
                         message = playbackErrorText(error)
@@ -584,8 +586,8 @@ class PlayerActivity : ComponentActivity() {
 
     private fun isLastVariant() = variantIndex == uris.lastIndex
 
-    /** If the current version cannot be hardware decoded, automatically play the next lower-resolution version. */
-    private fun fallback(reason: String) {
+    /** If the current version cannot be hardware decoded, automatically play the next lower-resolution version; without one, show [lastMessage]. */
+    private fun fallback(reason: String, @StringRes lastMessage: Int = R.string.player_no_variant_decodable) {
         if (failedVariant == variantIndex) return
         failedVariant = variantIndex
         if (variantIndex + 1 < uris.size) {
@@ -596,7 +598,7 @@ class PlayerActivity : ComponentActivity() {
             playVariant(variantIndex + 1, keepFrame = true)
             if (pos > 0) seekTo(pos)
         } else {
-            message = getString(R.string.player_no_variant_decodable, reason)
+            message = getString(lastMessage, reason)
             playerFailed = true
             player?.stop()
             refreshStatus()
