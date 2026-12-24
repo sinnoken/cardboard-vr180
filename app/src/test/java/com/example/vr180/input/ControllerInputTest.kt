@@ -51,6 +51,14 @@ class ControllerInputTest {
         assertEquals(count, actions.size)
     }
 
+    @Test fun jitterAroundThePressThresholdIsOnePress() {
+        for (x in listOf(0.65f, 0.55f, 0.65f, 0.45f, 0.7f)) input.onGenericMotion(stick(x))
+        assertEquals(listOf(VrAction.RIGHT to 0L), actions)
+        input.onGenericMotion(stick(0.35f))
+        input.onGenericMotion(stick(0.65f))
+        assertEquals(2, actions.size)
+    }
+
     @Test fun centeringStopsRepeat() {
         input.onGenericMotion(stick(-1f))
         input.onGenericMotion(stick(0f))

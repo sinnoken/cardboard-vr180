@@ -85,7 +85,7 @@ class ControllerInput(
         val x = if (abs(hx) > abs(sx)) hx else sx
         val y = if (abs(hy) > abs(sy)) hy else sy
 
-        val dx = dir(x); val dy = dir(y)
+        val dx = dir(x, axisDirX); val dy = dir(y, axisDirY)
         if (dx != axisDirX) {
             axisDirX = dx
             if (dx != 0) press(if (dx < 0) VrAction.LEFT else VrAction.RIGHT) else release(VrAction.LEFT, VrAction.RIGHT)
@@ -104,9 +104,11 @@ class ControllerInput(
         axisDirY = 0
     }
 
-    private fun dir(v: Float) = when {
-        v > 0.6f -> 1
-        v < -0.6f -> -1
+    /** A held direction is let go well below the press threshold: a stick resting near one threshold would press again and again. */
+    private fun dir(v: Float, held: Int) = when {
+        v > AXIS_PRESS -> 1
+        v < -AXIS_PRESS -> -1
+        v * held > AXIS_RELEASE -> held
         else -> 0
     }
 
@@ -132,6 +134,8 @@ class ControllerInput(
     }
 
     companion object {
+        private const val AXIS_PRESS = 0.6f
+        private const val AXIS_RELEASE = 0.4f
         private const val REPEAT_DELAY_MS = 400L
         private const val REPEAT_MS = 90L
         /** Max time gap between the A and R2 that one trigger press sends on the one-handed controller. */
