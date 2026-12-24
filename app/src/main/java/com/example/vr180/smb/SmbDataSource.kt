@@ -92,7 +92,7 @@ class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
         // A seek interrupts this thread. With the flag set, smbj fails before it sends CLOSE and the NAS keeps the file open
         val interrupted = Thread.interrupted()
         try {
-            file?.close()
+            file?.closeNoWait()   // The reply does not matter, and on a dead connection it would hold up the seek for the full timeout
         } catch (e: Exception) {
             Log.w(TAG, "close failed: $uri", e)
         } finally {
