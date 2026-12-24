@@ -57,6 +57,7 @@ import com.example.vr180.source.ORIGINAL_LABEL
 import com.example.vr180.source.SidecarIo
 import com.example.vr180.source.SidecarRef
 import com.example.vr180.tracking.HeadTracker
+import com.example.vr180.ui.friendlyErrorRes
 import com.example.vr180.vrui.CalibrationHost
 import com.example.vr180.vrui.CalibrationPages
 import com.example.vr180.vrui.Icon
@@ -628,7 +629,8 @@ class PlayerActivity : ComponentActivity() {
             PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> getString(R.string.player_error_no_permission)
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> getString(R.string.player_error_bad_file)
-            else -> getString(R.string.player_error_generic, e.errorCodeName)
+            // Login refused, share not found…: the code does not say, the exception does
+            else -> e.cause?.let { friendlyErrorRes(it) }?.let { getString(it) } ?: getString(R.string.player_error_generic, e.errorCodeName)
         }
         return getString(R.string.player_error_retry_hint, reason)
     }

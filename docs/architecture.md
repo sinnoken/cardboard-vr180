@@ -131,9 +131,9 @@ Cross-thread rules:
 - `ProgressiveMediaSource` uses `RoutingDataSource` and deliberately not `DefaultDataSource`, so the player can read only SMB and SAF.
 - `SmbDataSource` reads 2 MiB from the NAS into a buffer at a time and hands it to ExoPlayer in pieces, so requests of a few tens of KB are not dragged down by network latency.
   The smbj per-read limit is negotiated with the NAS; if it is under 2 MiB, reading continues. The block is not made larger: after a seek, a full block must be read before the first byte can be returned.
-- When opening an smb file, smbj errors are classified by NT status code: `STATUS_OBJECT_NAME_NOT_FOUND`/`STATUS_OBJECT_PATH_NOT_FOUND`
-  → `IO_FILE_NOT_FOUND`, `STATUS_ACCESS_DENIED`/`STATUS_LOGON_FAILURE` → `IO_NO_PERMISSION`, a `SocketTimeoutException` in the cause chain
-  → `IO_NETWORK_CONNECTION_TIMEOUT`, others (including connection failures) → `IO_NETWORK_CONNECTION_FAILED`. The player shows the cause based on the error code.
+- Errors when opening or reading an smb file are turned into ExoPlayer error codes by `playbackErrorCode` in `smb/SmbErrors.kt`: file not found, access denied, timeout and connection failure
+  have their own code; everything else (login refused, share not found, unknown) is `IO_UNSPECIFIED`, and the player takes the message from the exception with
+  `friendlyErrorRes` (`ui/Errors.kt`), the same one the list screens use.
 - When the player is created and there is an `smb://` URI, it configures `SmbRepository` from the `connections.json` entry whose host and share match the URI, unless the repository is already
   connected to that host and share (another account may be in use): after the system kills the process and the user returns straight to the player, the singleton is empty.
   If no entry matches, it does not connect and shows a message (see the threading section).

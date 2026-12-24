@@ -1,5 +1,8 @@
 package com.example.vr180.smb
 
+import androidx.media3.common.PlaybackException
+import com.example.vr180.R
+import com.example.vr180.ui.friendlyErrorRes
 import com.hierynomus.mserref.NtStatus
 import com.hierynomus.mssmb2.SMB2MessageCommandCode
 import com.hierynomus.mssmb2.SMBApiException
@@ -32,6 +35,24 @@ class SmbErrorsTest {
         assertFalse(isConnectionLost(SocketTimeoutException("connect timed out")))  // Port probe: NAS unreachable, retrying would only double the wait
         assertFalse(isConnectionLost(java.net.ConnectException("Connection refused")))   // NAS off or wrong IP
         assertFalse(isConnectionLost(IOException("other")))
+    }
+
+    @Test fun playbackErrorCodeTellsNetworkFromOtherCauses() {
+        assertEquals(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, playbackErrorCode(api(NtStatus.STATUS_OBJECT_NAME_NOT_FOUND)))
+        assertEquals(PlaybackException.ERROR_CODE_IO_NO_PERMISSION, playbackErrorCode(api(NtStatus.STATUS_ACCESS_DENIED)))
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, playbackErrorCode(TransportException(TimeoutException())))
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, playbackErrorCode(java.net.ConnectException("refused")))
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, playbackErrorCode(TransportException(SocketException("reset"))))
+        assertEquals(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, playbackErrorCode(api(NtStatus.STATUS_LOGON_FAILURE)))
+        assertEquals(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, playbackErrorCode(IllegalStateException("other")))
+    }
+
+    @Test fun messagesNameTheCause() {
+        assertEquals(R.string.ui_error_logon_failure, friendlyErrorRes(IOException(api(NtStatus.STATUS_LOGON_FAILURE))))
+        assertEquals(R.string.ui_error_bad_share, friendlyErrorRes(api(NtStatus.STATUS_BAD_NETWORK_NAME)))
+        assertEquals(R.string.ui_error_timeout, friendlyErrorRes(TransportException(TimeoutException())))
+        assertEquals(R.string.ui_error_connect, friendlyErrorRes(TransportException(SocketException("reset"))))
+        assertEquals(null, friendlyErrorRes(IOException("other")))
     }
 
     @Test fun retriesOnceAfterResetWhenConnectionLost() {

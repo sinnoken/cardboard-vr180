@@ -1,5 +1,6 @@
 package com.example.vr180.smb
 
+import androidx.media3.common.PlaybackException
 import com.hierynomus.mserref.NtStatus
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.protocol.transport.TransportException
@@ -41,6 +42,24 @@ internal fun isConnectionLost(e: Throwable): Boolean {
 /** Whether [e] means the NAS cannot be reached at all right now (port probe failed), so every other request would fail the same way. */
 internal fun isNasUnreachable(e: Throwable): Boolean = causes(e).any {
     it is ConnectException || it is NoRouteToHostException || it is SocketTimeoutException || it is UnknownHostException
+}
+
+/**
+ * ExoPlayer error code for a failed open or read. Only real network trouble is reported as such; causes without a code of their own
+ * (login refused, share gone, unknown) are IO_UNSPECIFIED and the player looks at the exception for the message.
+ */
+internal fun playbackErrorCode(e: Throwable): Int {
+    val statuses = causes(e).filterIsInstance<SMBApiException>().map { it.status }.toList()
+    return when {
+        NtStatus.STATUS_OBJECT_NAME_NOT_FOUND in statuses || NtStatus.STATUS_OBJECT_PATH_NOT_FOUND in statuses ->
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+        NtStatus.STATUS_ACCESS_DENIED in statuses -> PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+        // SocketTimeoutException: the port probe; TimeoutException: an smbj request that got no reply
+        causes(e).any { it is SocketTimeoutException || it is TimeoutException } ->
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+        isNasUnreachable(e) || isConnectionLost(e) -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        else -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+    }
 }
 
 /** Runs [op]; if it fails because the connection was lost, calls [reset] and runs it once more (the second failure is thrown). */
