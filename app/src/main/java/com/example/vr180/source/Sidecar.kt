@@ -40,14 +40,18 @@ sealed class SidecarRef {
     }
 }
 
-/** Reads and writes the scene calibration file. Does I/O, so call it on a background thread. */
+/**
+ * Reads and writes the scene calibration file. Does I/O, so call it on a background thread.
+ * read() returns null only when the file does not exist; a failure to find out throws, so callers never overwrite a file they could not see.
+ */
 class SidecarIo(context: Context) {
     private val resolver = context.applicationContext.contentResolver
 
     fun read(ref: SidecarRef): String? = when (ref) {
         is SidecarRef.Smb -> SmbRepository.readText(Uri.parse(ref.uri))
         is SidecarRef.Local -> findChild(ref)?.let { uri ->
-            resolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open ${ref.name}")
+            input.use { it.readBytes().toString(Charsets.UTF_8) }
         }
     }
 
@@ -72,9 +76,10 @@ class SidecarIo(context: Context) {
     private fun findChild(ref: SidecarRef.Local): Uri? {
         val tree = Uri.parse(ref.tree)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, ref.parentId)
-        resolver.query(
+        val cursor = resolver.query(
             children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null,
-        )?.use { c ->
+        ) ?: throw FolderUnreadableException()
+        cursor.use { c ->
             while (c.moveToNext()) {
                 if (c.getString(1) == ref.name) return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
             }
