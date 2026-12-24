@@ -154,7 +154,7 @@ The current position is written back before switching, in `onPause`, and at the 
 
 - `playVariant(i)` plays the i-th variant. Only the last variant sets `setExceedRendererCapabilitiesIfNecessary(true)`,
   so a track that exceeds the decoder's declared capabilities is still tried on the hardware decoder.
-- When `onTracksChanged` finds the video track exceeds declared capabilities: downgrade if a lower variant exists; if it is already the last variant, only show a notice and keep playing.
+- When `onTracksChanged` finds the video track exceeds declared capabilities: downgrade if a lower variant exists; if it is already the last variant, only show a notice and keep playing. When no hardware decoder handles the codec at all, the last variant stops and shows the error.
 - When `onPlayerError` is decoder-related (`DECODER_INIT_FAILED`, `DECODER_QUERY_FAILED`, `DECODING_FAILED`,
   `DECODING_FORMAT_EXCEEDS_CAPABILITIES`, `DECODING_FORMAT_UNSUPPORTED`): downgrade; if the last variant also fails, stop and show the error.
   Other errors (network, file not found, corrupt format, etc.) do not downgrade; they show the error and turn the play button into "Retry".
@@ -186,7 +186,8 @@ and pitch and roll are locked by gravity. The magnetometer is deliberately not u
     the horizon is no longer aligned with gravity, so recenter again after changing posture.
 
 `DriftMeter` (gyro check page): after start, it waits briefly for the user's hands to leave the phone, samples for `TEST_SECONDS` (`ui/GyroTestScreen.kt`), and fits the slope of "yaw vs. time" by least squares.
-If the cosine of the screen normal's tilt changes by more than 0.02, the phone is considered moved; fewer than 50 samples is considered insufficient. Neither case is saved.
+If the cosine of the screen normal's tilt changes by more than 0.02, the phone is considered moved; so is a heading that strays from the fitted line by more than `DriftFit.MAX_DEVIATION_DEG`
+(a nudge is a step, drift is a ramp). Fewer than 50 samples is considered insufficient. None of these results is saved.
 
 ## Rendering pipeline
 
@@ -247,7 +248,7 @@ and one full-screen quad. Each frame draws once per eye with no intermediate fra
 - Keys: `PlayerActivity.onKeyDown/onKeyUp` → `ControllerInput`. The layout is resolved per event from the device name
   (`ControllerChoice.resolve`). Unmapped keycodes go back to the system (for example, volume keys).
 - Joystick and D-pad axes: `onGenericMotionEvent`, reading only `AXIS_HAT_X/Y` and `AXIS_X/Y` (whichever has the larger absolute value).
-  Beyond ±0.6 counts as pressed.
+  Beyond ±0.6 counts as pressed, and a pressed direction is released below 0.4, so a stick resting near the threshold does not press repeatedly.
 - Touch (Cardboard button): tap = `SELECT` (marked as from touch), long press = `RECENTER`.
 - System Back (gesture or Back key) = `BACK`.
 
