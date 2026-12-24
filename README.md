@@ -121,7 +121,7 @@ The volume keys are passed to the system. When you change the volume with contro
   "Video type" in VR Settings shows what Auto decided, for example "Auto (2D theater)".
 - 2D theater shows the video on a flat screen straight ahead (90° wide at 100% zoom, in the video's own aspect ratio) on a dark background.
   3D theater does the same for side-by-side 3D movies, each eye seeing its own half. Recenter brings the screen back in front of you.
-- Change the type in the player under "Settings" › "Video type" (each press switches to the next type), or long-press a video in the list.
+- Change the type in the player under "Settings" › "Video type" (each press switches to the next type), or tap ⋮ next to a video in the list.
   It is saved with the video's calibration (next to the video, plus a copy on the phone), so it applies every time the video plays.
 
 **Seek bar** (the row above the icons in the main menu)
@@ -180,15 +180,16 @@ If it stutters in both, the cause is decoding or overheating.
 
 ## Video list
 
-- Sort: name, date, size. Tap the selected sort again to toggle ascending/descending (↑ / ↓). When you change the sort, name defaults to A→Z, and date and size default to newest and largest first.
+- **Sort** menu: name, date, size. Tap the selected sort again to toggle ascending/descending (↑ / ↓). When you change the sort, name defaults to A→Z, and date and size default to newest and largest first.
+- The **Filter** menu has the next three options. The number on its button is how many are on.
 - Include subfolders: lists videos up to 3 levels down, each labeled with its folder. Unreadable subfolders are skipped with a notice.
   When enabled, the list shows no folders, only videos.
 - Hide under 50 MB (on by default): filters out small files such as previews and clips. Files whose size the source does not report are not hidden.
-- These options are remembered. Sort, "Hide under 50 MB" and the type filter are shared by NAS and local folders; "Include subfolders" is remembered for each folder separately.
-- Type badge before each name: an outlined badge (VR180, 2D) is the automatic result — from the last time the video was played, or from the file name
-  if it has not been played yet; a filled badge with ✎ is a type you set by hand. No badge means the type is not known yet.
 - Type filter: All, VR, or 2D (videos set to 3D by hand are included, since they also play in theater mode). Videos whose type is not known yet appear under every filter. Remembered like the other options.
-- Long-press a video to set its video type (see "Video type and theater mode"); the current setting is checked, and "Auto" clears a type set by hand.
+- These options are remembered. Sort, "Hide under 50 MB" and the type filter are shared by NAS and local folders; "Include subfolders" is remembered for each folder separately.
+- Type badge under each name: an outlined badge (VR180, 2D) is the automatic result — from the last time the video was played, or from the file name
+  if it has not been played yet; a filled badge with ✎ is a type you set by hand. No badge means the type is not known yet.
+- Tap ⋮ next to a video, or long-press the video, to set its video type (see "Video type and theater mode"); the current setting is checked, and "Auto" clears a type set by hand.
 - The system Back key first goes up one folder level; at the top level it returns to the home screen.
 
 ## File conventions

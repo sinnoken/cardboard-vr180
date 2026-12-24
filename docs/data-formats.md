@@ -201,7 +201,7 @@ Each video's type, for the badges and the type filter in the video list. The rea
 - When a video plays, once its scene calibration is read the entry is synced to it: a hand-set type is written with `manual: true` (also for types set before this file existed or on another phone);
   with type Auto a `manual: true` entry is deleted and, once the metadata is read, the detected type is written with `manual: false`.
 - When setting a type from the list fails because the folder is read-only and already has a calibration file, the entry follows that file's type, since that is what playback uses.
-- Whenever the scene calibration is saved (VR "Save", VR "Video type", long-press in the list), a hand-set type is written with `manual: true`;
+- Whenever the scene calibration is saved (VR "Save", VR "Video type", video type menu in the list), a hand-set type is written with `manual: true`;
   saving with `"AUTO"` deletes a `manual: true` entry.
 - A type set by hand on another phone (in the calibration file next to the video) shows as hand-set here only after the video has been played on this phone.
 
@@ -273,7 +273,7 @@ The file next to the video takes priority: even if the phone copy is newer (for 
 
 ### Writing
 
-When "Save" is pressed in VR "Video calibration", when "Video type" is changed in VR settings, or when a video type is chosen by long-pressing a video in the list,
+When "Save" is pressed in VR "Video calibration", when "Video type" is changed in VR settings, or when a video type is chosen in the menu of a video in the list (⋮ or long-press),
 these run in the background in order (changing the video type first reads the current calibration as described above and changes only `layout`):
 
 1. Write the phone copy in `scenes/` (always written).
@@ -284,7 +284,7 @@ these run in the background in order (changing the video type first reads the cu
 3. The result is shown in the menu status line: on success, "Video calibration saved on the phone and in the video folder"; if step 2 fails (read-only share,
    no write permission, network) or was skipped, "Couldn't save to the video folder; calibration saved on the phone only". If step 1 failed as well, the message says nothing was saved.
 
-Setting the video type by long-pressing a video in the list is stricter, because nothing asks the user to confirm a save (`SceneRepository.setLayout`):
+Setting the video type in the list is stricter, because nothing asks the user to confirm a save (`SceneRepository.setLayout`):
 
 - If reading the scene calibration file next to the video fails (an error, not "file does not exist"), nothing is written, and a toast says the type was not changed.
 - If the file next to the video exists but cannot be written, the phone copy is still written, but the toast says the type cannot be changed:

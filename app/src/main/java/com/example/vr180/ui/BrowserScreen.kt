@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.vr180.PlayerActivity
 import com.example.vr180.R
@@ -96,7 +100,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scenes = remember { SceneRepository(store, SidecarIo(context)) }
-    var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // The row whose long press opens the video type menu
+    var layoutMenuFor by remember { mutableStateOf<ListRow.Video?>(null) }   // The row whose video type menu is open (⋮ or long press)
     // Copies of the type recorded during playback and of the manual setting; re-read when returning from the player (onResume).
     var types by remember { mutableStateOf<VideoTypes?>(null) }
     LaunchedEffect(ResumeSignal.count) { types = withContext(Dispatchers.IO) { store.loadVideoTypes() } }
@@ -187,7 +191,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                 },
             )
         }
-        OptionChips(opt, flat, onChange = ::update, onToggleFlat = { update(opt.withFlat(folder, !flat)) })
+        OptionBar(opt, flat, onChange = ::update, onToggleFlat = { update(opt.withFlat(folder, !flat)) })
         when {
             loading -> LoadingState(showCount = flat && scanned > 0, scanned = scanned)
             error != null -> ErrorState(
@@ -230,7 +234,7 @@ fun BrowserScreen(source: FileSource, store: ProfileStore) {
                                     openPlayer(context, source, listing, row)
                                 }
                             },
-                            onLongPress = { layoutMenuFor = row },
+                            onOpenMenu = { layoutMenuFor = row },
                             onDismissMenu = { layoutMenuFor = null },
                             onSetLayout = { l -> layoutMenuFor = null; setLayout(row, l) },
                         )
@@ -253,61 +257,86 @@ private fun BookmarkButton(saved: Boolean, enabled: Boolean, error: String?, onT
     }
 }
 
-/** Sort, include-subfolders / hide-small and type filter chips. */
+/** One row above the list: a sort menu and a filter menu, so the list itself gets the space. */
 @Composable
-private fun OptionChips(opt: BrowseOptions, flat: Boolean, onChange: (BrowseOptions) -> Unit, onToggleFlat: () -> Unit) {
-    Row(
-        Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.ui_browser_sort), style = MaterialTheme.typography.bodyMedium)
-        listOf(
-            BrowseSort.NAME to R.string.ui_sort_name,
-            BrowseSort.DATE to R.string.ui_sort_date,
-            BrowseSort.SIZE to R.string.ui_sort_size,
-        ).forEach { (s, labelRes) ->
-            val label = stringResource(labelRes)
-            val selected = opt.sort == s
-            // Tapping the selected sort again toggles ascending/descending; switching sort uses that sort's default direction.
-            FilterChip(
-                selected = selected,
-                onClick = {
+private fun OptionBar(opt: BrowseOptions, flat: Boolean, onChange: (BrowseOptions) -> Unit, onToggleFlat: () -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SortMenu(opt, onChange)
+        FilterMenu(opt, flat, onChange, onToggleFlat)
+    }
+}
+
+@Composable
+private fun SortMenu(opt: BrowseOptions, onChange: (BrowseOptions) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val arrow = if (opt.descending) "↓" else "↑"
+    Box {
+        FilterChip(
+            selected = false,
+            onClick = { open = true },
+            label = { Text(stringResource(R.string.ui_browser_sort, "${stringResource(opt.sort.labelRes)} $arrow")) },
+            trailingIcon = { Text("▾") },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            BrowseSort.entries.forEach { s ->
+                val selected = opt.sort == s
+                val label = stringResource(s.labelRes)
+                // Tapping the selected sort again toggles ascending/descending; switching sort uses that sort's default direction.
+                CheckItem(if (selected) "$label $arrow" else label, selected) {
+                    open = false
                     onChange(if (selected) opt.copy(descending = !opt.descending)
                         else opt.copy(sort = s, descending = s.defaultDescending))
-                },
-                label = { Text(if (selected) "$label ${if (opt.descending) "↓" else "↑"}" else label) },
-            )
+                }
+            }
         }
     }
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+}
+
+/** Stays open while options are changed. The chip shows how many filters are on, so hidden videos are not a surprise. */
+@Composable
+private fun FilterMenu(opt: BrowseOptions, flat: Boolean, onChange: (BrowseOptions) -> Unit, onToggleFlat: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val active = listOf(flat, opt.hideSmall, opt.typeFilter != TypeFilter.ALL).count { it }
+    Box {
         FilterChip(
-            selected = flat,
-            onClick = onToggleFlat,
-            label = { Text(stringResource(R.string.ui_browser_include_subfolders)) },
+            selected = active > 0,
+            onClick = { open = true },
+            label = {
+                Text(if (active > 0) stringResource(R.string.ui_browser_filter_count, active)
+                    else stringResource(R.string.ui_browser_filter))
+            },
+            trailingIcon = { Text("▾") },
         )
-        FilterChip(
-            selected = opt.hideSmall,
-            onClick = { onChange(opt.copy(hideSmall = !opt.hideSmall)) },
-            label = { Text(stringResource(R.string.ui_browser_hide_small)) },
-        )
-    }
-    Row(
-        Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.ui_browser_type), style = MaterialTheme.typography.bodyMedium)
-        listOf(
-            TypeFilter.ALL to R.string.ui_type_all,
-            TypeFilter.VR to R.string.ui_type_vr,
-            TypeFilter.FLAT to R.string.ui_type_flat,
-        ).forEach { (f, labelRes) ->
-            FilterChip(
-                selected = opt.typeFilter == f,
-                onClick = { onChange(opt.copy(typeFilter = f)) },
-                label = { Text(stringResource(labelRes)) },
-            )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CheckItem(stringResource(R.string.ui_browser_include_subfolders), flat, onToggleFlat)
+            CheckItem(stringResource(R.string.ui_browser_hide_small), opt.hideSmall) { onChange(opt.copy(hideSmall = !opt.hideSmall)) }
+            HorizontalDivider()
+            MenuHeading(stringResource(R.string.ui_browser_type))
+            listOf(
+                TypeFilter.ALL to R.string.ui_type_all,
+                TypeFilter.VR to R.string.ui_type_vr,
+                TypeFilter.FLAT to R.string.ui_type_flat,
+            ).forEach { (f, labelRes) ->
+                CheckItem(stringResource(labelRes), opt.typeFilter == f) { onChange(opt.copy(typeFilter = f)) }
+            }
         }
     }
+}
+
+private val BrowseSort.labelRes get() = when (this) {
+    BrowseSort.NAME -> R.string.ui_sort_name
+    BrowseSort.DATE -> R.string.ui_sort_date
+    BrowseSort.SIZE -> R.string.ui_sort_size
+}
+
+@Composable
+private fun MenuHeading(text: String) {
+    Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(label) }, leadingIcon = { Text(if (checked) "✓" else "") }, onClick = onClick)
 }
 
 @Composable
@@ -329,7 +358,7 @@ private fun ErrorState(message: String, canGoUp: Boolean, onRetry: () -> Unit, o
     }
 }
 
-/** One video: type badge, title, variants/date/size; tap plays, long-press opens the video type menu. */
+/** One video: title, then type badge and variants/date/size; tap plays, ⋮ or long-press opens the video type menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoRow(
@@ -337,40 +366,52 @@ private fun VideoRow(
     type: VideoTypeEntry?,
     menuOpen: Boolean,
     onOpen: () -> Unit,
-    onLongPress: () -> Unit,
+    onOpenMenu: () -> Unit,
     onDismissMenu: () -> Unit,
     onSetLayout: (VideoLayout) -> Unit,
 ) {
-    Box {
-        ListItem(
-            supportingContent = {
-                // ORIGINAL_LABEL is an internal sort key; it is replaced with a localized string when displayed.
-                val original = stringResource(R.string.ui_variant_original)
-                val info = listOfNotNull(
-                    row.variants.joinToString(" · ") { if (it.first == ORIGINAL_LABEL) original else it.first },
-                    formatDate(row.modifiedMs),
-                    formatSize(row.size),
-                ).joinToString("　")
-                Text(if (row.dirPath.isEmpty()) info else "$info\n📁 ${row.dirPath}")
-            },
-            modifier = Modifier.combinedClickable(onLongClick = onLongPress, onClick = onOpen),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                type?.let { TypeBadge(it) }
-                Text(row.base)
+    ListItem(
+        supportingContent = {
+            // ORIGINAL_LABEL is an internal sort key; it is replaced with a localized string when displayed.
+            val original = stringResource(R.string.ui_variant_original)
+            val info = listOfNotNull(
+                row.variants.joinToString(" · ") { if (it.first == ORIGINAL_LABEL) original else it.first },
+                formatDate(row.modifiedMs),
+                formatSize(row.size),
+            ).joinToString("　")
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    type?.let { TypeBadge(it) }
+                    Text(info)
+                }
+                if (row.dirPath.isNotEmpty()) Text("📁 ${row.dirPath}")
             }
+        },
+        trailingContent = { VideoTypeMenu(type, menuOpen, onOpenMenu, onDismissMenu, onSetLayout) },
+        modifier = Modifier.combinedClickable(onLongClick = onOpenMenu, onClick = onOpen),
+    ) { Text(row.base) }
+}
+
+/** The ⋮ button with the video type menu. */
+@Composable
+private fun VideoTypeMenu(
+    type: VideoTypeEntry?,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    onSetLayout: (VideoLayout) -> Unit,
+) {
+    val title = stringResource(R.string.ui_layout_title)
+    Box {
+        IconButton(onClick = onOpen, modifier = Modifier.semantics { contentDescription = title }) {
+            Text("⋮", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = onDismissMenu) {
-            Text(stringResource(R.string.ui_layout_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge)
+        DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+            MenuHeading(title)
             // Check the current setting: the manually set one; if none is set, it is "Auto".
             val current = type?.takeIf { it.manual }?.layout ?: VideoLayout.AUTO
             VideoLayout.entries.forEach { l ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(l.labelRes)) },
-                    leadingIcon = { Text(if (l == current) "✓" else "") },
-                    onClick = { onSetLayout(l) },
-                )
+                CheckItem(stringResource(l.labelRes), l == current) { onSetLayout(l) }
             }
         }
     }
