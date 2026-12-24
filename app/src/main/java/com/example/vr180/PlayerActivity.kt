@@ -171,15 +171,17 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ProfileStore.get(this)
-        uris = intent.getStringArrayListExtra(EXTRA_URIS).orEmpty()
-        labels = intent.getStringArrayListExtra(EXTRA_LABELS).orEmpty()
-        sidecar = SidecarRef.decode(intent.getStringExtra(EXTRA_SIDECAR))
+        // The intent names the video opened first; the saved state names the one playing when the system closed the player
+        val video = savedInstanceState?.takeIf { it.containsKey(EXTRA_URIS) } ?: intent.extras ?: Bundle.EMPTY
+        uris = video.getStringArrayList(EXTRA_URIS).orEmpty()
+        labels = video.getStringArrayList(EXTRA_LABELS).orEmpty()
+        sidecar = SidecarRef.decode(video.getString(EXTRA_SIDECAR))
         sidecarIo = SidecarIo(this)
         scenes = SceneRepository(store, sidecarIo)
-        videoTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        videoTitle = video.getString(EXTRA_TITLE).orEmpty()
         if (uris.isEmpty()) { finish(); return }
         // After process death the Playlist is empty or was replaced by another list: if it does not match, treat it as no playlist
-        playlistIndex = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1)
+        playlistIndex = video.getInt(EXTRA_PLAYLIST_INDEX, -1)
             .takeIf { Playlist.items.getOrNull(it)?.uris == uris } ?: -1
 
         val device = store.loadDevice()
@@ -246,6 +248,15 @@ class PlayerActivity : ComponentActivity() {
         createPlayer()
         playVariant(0)
         resumeSavedPosition()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(EXTRA_URIS, ArrayList(uris))
+        outState.putStringArrayList(EXTRA_LABELS, ArrayList(labels))
+        outState.putString(EXTRA_SIDECAR, sidecar?.encode())
+        outState.putString(EXTRA_TITLE, videoTitle)
+        outState.putInt(EXTRA_PLAYLIST_INDEX, playlistIndex)
     }
 
     private fun smbUri(): Uri? = uris.firstOrNull { it.startsWith("smb:") }?.let(Uri::parse)
