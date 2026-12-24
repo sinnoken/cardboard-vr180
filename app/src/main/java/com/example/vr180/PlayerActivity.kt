@@ -235,22 +235,32 @@ class PlayerActivity : ComponentActivity() {
         }
         // After the system reclaims the process and returns directly to the player, SmbRepository is empty; without setting it, this would be treated as "can't reach the NAS"
         // With several connections, find the matching one by the video URL's host and share folder; reuse the one the browse screen already connected.
-        // If not found (the connection was changed or deleted in the meantime), prompt to return to the list and reopen, rather than showing "can't reach the NAS"
-        uris.firstOrNull { it.startsWith("smb:") }?.let { Uri.parse(it) }
-            ?.takeUnless { SmbRepository.isConfiguredFor(it.host, it.pathSegments.firstOrNull()) }
-            ?.let { u ->
-                val p = store.loadSmbProfiles()
-                    .firstOrNull { it.conn.host == u.host && it.conn.share == u.pathSegments.firstOrNull() }
-                if (p != null) SmbRepository.configure(p.conn)
-                else message = getString(R.string.player_nas_connection_missing)
-            }
-        if (uris.any { it.startsWith("smb:") } && !LocalNetworkPermission.granted(this)) {
-            message = getString(R.string.player_no_local_network_permission)
+        smbUri()?.takeUnless { SmbRepository.isConfiguredFor(it.host, it.pathSegments.firstOrNull()) }?.let { u ->
+            store.loadSmbProfiles()
+                .firstOrNull { it.conn.host == u.host && it.conn.share == u.pathSegments.firstOrNull() }
+                ?.let { SmbRepository.configure(it.conn) }
         }
+        nasSetupProblem()?.let { message = getString(it) }
         loadScene()
         createPlayer()
         playVariant(0)
         resumeSavedPosition()
+    }
+
+    private fun smbUri(): Uri? = uris.firstOrNull { it.startsWith("smb:") }?.let(Uri::parse)
+
+    /**
+     * Why this phone cannot read the NAS whatever the network does, or null. Shown instead of "can't reach the NAS":
+     * the permission is missing, or the connection was changed or deleted since the list was opened.
+     */
+    @StringRes
+    private fun nasSetupProblem(): Int? {
+        val u = smbUri() ?: return null
+        return when {
+            !LocalNetworkPermission.granted(this) -> R.string.player_no_local_network_permission
+            !SmbRepository.isConfiguredFor(u.host, u.pathSegments.firstOrNull()) -> R.string.player_nas_connection_missing
+            else -> null
+        }
     }
 
     override fun onResume() {
@@ -513,7 +523,7 @@ class PlayerActivity : ComponentActivity() {
                     PlaybackException.ERROR_CODE_DECODING_FAILED -> fallback(error.errorCodeName, R.string.player_decoder_stopped)
                     else -> {
                         playerFailed = true
-                        message = playbackErrorText(error)
+                        message = nasSetupProblem()?.let { getString(it) } ?: playbackErrorText(error)
                         refreshStatus()
                         glView.queueEvent { showMenuIfHidden() }
                     }
@@ -681,7 +691,8 @@ class PlayerActivity : ComponentActivity() {
     /** Main thread: when a video starts playing, resume from the saved position if one exists. */
     private fun resumeSavedPosition() {
         val pos = store.loadPosition(sceneKey) ?: return
-        message = getString(R.string.player_resuming_at, fmtTime(pos))
+        // A warning from startup (no head tracking, no NAS access) matters more
+        if (message.isBlank()) message = getString(R.string.player_resuming_at, fmtTime(pos))
         seekTo(pos)
     }
 
