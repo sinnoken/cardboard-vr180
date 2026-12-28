@@ -8,7 +8,7 @@ media3 = "1.11.0"
 smbj = "0.15.0"
 junit = "4.13.2"
 orgJson = "20261213"   # only for JVM unit tests: the org.json in android.jar is a stub
-roborazzi = "1.82.0"   # screenshot tests (JVM, Robolectric); images feed the README
+roborazzi = "1.84.0"   # screenshot tests (JVM, Robolectric); images feed the README
 robolectric = "4.18.1" # 4.18 supports API 24-37
 
 [libraries]
